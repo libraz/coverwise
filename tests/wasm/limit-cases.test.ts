@@ -21,7 +21,7 @@ interface LimitCase {
     values?: number;
     strength?: number;
   };
-  js: string;
+  message: string;
   jsCode?: string;
 }
 
@@ -125,7 +125,7 @@ describe('each documented input limit, one step past it', () => {
         expect(thrown).toBeInstanceOf(CoverwiseError);
         const refusal = thrown as CoverwiseError;
         expect(refusal.code).toBe(limit.jsCode ?? 'INVALID_INPUT');
-        expect(refusal.message).toContain(limit.js);
+        expect(refusal.message).toContain(limit.message);
       });
     }
   }

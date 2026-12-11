@@ -9,6 +9,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "model/limit_messages.h"
 #include "model/surface_error.h"
 #include "model/tuning_limits.h"
 #include "util/combinatorics.h"
@@ -50,10 +51,7 @@ model::Error StrengthOutOfRange(uint32_t strength, uint32_t parameter_count) {
 
 model::Error ValidateTestCount(size_t test_count) {
   if (test_count <= model::kMaxTests) return {};
-  return {model::Error::Code::kInvalidInput,
-          "Test count " + std::to_string(test_count) + " exceeds maximum of " +
-              std::to_string(model::kMaxTests),
-          ""};
+  return {model::Error::Code::kInvalidInput, model::TestCountExceededMessage(test_count), ""};
 }
 
 /// @brief Smallest valid value index at or after @p start, or the domain size.

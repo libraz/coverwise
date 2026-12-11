@@ -14,7 +14,7 @@
 | 入力 1 件の全文字列を合計した UTF-8 バイト数 | 1,048,576 (1 MiB) |
 | サーフェスが読み込む JSON ドキュメント 1 件の生バイト数 | 67,108,864 (64 MiB) |
 
-`extend` では `existing` と `seeds` が 100,000 行の上限を共有します。超えると `Existing and seed test count N exceeds maximum of 100000` で失敗します（入力不正、終了コード 3）。各配列が単独で 100,000 行を超えた場合も、従来どおりサーフェスのリーダが拒否します。
+`extend` では `existing` と `seeds` が 100,000 行の上限を共有します。超えると `Existing and seed test count N exceeds maximum of 100000` で失敗します（入力不正、終了コード 3）。各配列が単独で 100,000 行を超えた場合も、`Existing test count N exceeds maximum of 100000` または `Seed test count N exceeds maximum of 100000` で拒否されます。
 
 パラメータ数の上限は、制約の実行可能性探索を有界に保つためのものです。探索は 1 階層につき 1 パラメータを進み、充足する連鎖は 1 階層につき探索予算のノードを 1 つだけ消費します。探索の深さを制限するものは他にありません。
 
@@ -31,12 +31,12 @@
 | JavaScript / TypeScript | `CoverwiseError` を送出。メッセージを保持します |
 | C++ | 戻り値の `error` が非 ok になり、`code` は `kInvalidInput` |
 
-メッセージは上限と、それを超えた値を名指しします。コマンドラインでは次のように表示されます。
+メッセージは上限を超えたものと上限そのものを名指しし、どのサーフェスでも同じ文言になります。各上限を 1 つ超えたときの表示は次のとおりです。
 
-- `parameters exceed maximum of 1024`
-- `parameter 'p0' values exceed maximum of 16384`
-- `seeds exceed maximum of 100000`
-- `constraints exceed maximum of 256`
+- `Parameter count 1025 exceeds maximum of 1024`
+- `Parameter 'p0' has too many values (maximum 16384)`
+- `Seed test count 100001 exceeds maximum of 100000` — `tests` 配列では `Test count`、`existing` 配列では `Existing test count` になります
+- `Constraint count 257 exceeds maximum of 256`
 - `p0[0] exceeds 65536 UTF-8 bytes` — 問題の文字列はその位置で名指しされます
 - `Input strings exceed 1048576 UTF-8 bytes`
 

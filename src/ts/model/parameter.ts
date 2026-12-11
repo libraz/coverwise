@@ -1,6 +1,7 @@
 /// Parameter definition for combinatorial test generation.
 
 import { asciiCaseInsensitiveEqual, asciiToUpper } from '../util/string_util.js';
+import { parameterCountExceeded, valueCountExceeded } from './limit-messages.js';
 import { MAX_PARAMETERS, MAX_VALUES_PER_PARAMETER } from './limits.js';
 import { UNASSIGNED } from './test-case.js';
 
@@ -287,7 +288,7 @@ export function validateParameters(params: Parameter[]): string {
   // Checked before the per-parameter rules so an oversized model is rejected up
   // front, in particular before any caller starts a feasibility search over it.
   if (params.length > MAX_PARAMETERS) {
-    return `Parameter count ${params.length} exceeds maximum of ${MAX_PARAMETERS}`;
+    return parameterCountExceeded(params.length);
   }
   const seenNames = new Set<string>();
   const seenFoldedNames = new Set<string>();
@@ -308,7 +309,7 @@ export function validateParameters(params: Parameter[]): string {
       return `Parameter '${p.name}' must have at least one value`;
     }
     if (p.values.length > MAX_VALUES_PER_PARAMETER) {
-      return `Parameter '${p.name}' has too many values (maximum ${MAX_VALUES_PER_PARAMETER})`;
+      return valueCountExceeded(p.name);
     }
     const seenValues = new Set<string>();
     for (const v of p.values) {

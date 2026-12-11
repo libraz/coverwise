@@ -119,7 +119,8 @@ TEST(CliInputBudgetTest, RejectsMoreThanTheSupportedParameterCount) {
   WriteFile(path, input);
   const auto result = RunCliCaptureStderr("generate " + path);
   EXPECT_EQ(result.exit_code, 3) << result.stdout_text;
-  EXPECT_NE(result.stdout_text.find("parameters exceed maximum"), std::string::npos)
+  EXPECT_NE(result.stdout_text.find("Parameter count 1025 exceeds maximum of 1024"),
+            std::string::npos)
       << result.stdout_text;
 }
 
@@ -1781,7 +1782,8 @@ TEST(CliAnalyzeTest, RejectsASuiteBeyondTheDocumentedRowLimit) {
   const auto result =
       RunCliCaptureStderr("analyze --params " + params_path + " --tests " + tests_path);
   EXPECT_EQ(result.exit_code, 3) << result.stdout_text.substr(0, 400);
-  EXPECT_NE(result.stdout_text.find("exceed maximum of"), std::string::npos)
+  EXPECT_NE(result.stdout_text.find("Test count 100001 exceeds maximum of 100000"),
+            std::string::npos)
       << result.stdout_text.substr(0, 400);
 }
 
@@ -2776,7 +2778,9 @@ TEST(CliInputBudgetTest, ReadingAnOverLimitSuiteHoldsAFewTimesTheDocument) {
   const auto run =
       RunCliMeasured({"analyze", "--params", params_path, "--tests", tests_path}, stderr_path);
   EXPECT_EQ(run.exit_code, 3);
-  EXPECT_NE(ReadWholeFile(stderr_path).find("tests exceed maximum of 100000"), std::string::npos)
+  // The rows past the ceiling are dropped while reading, yet still counted.
+  EXPECT_NE(ReadWholeFile(stderr_path).find("Test count 110000 exceeds maximum of 100000"),
+            std::string::npos)
       << ReadWholeFile(stderr_path);
   if (!kAddressSanitized) {
     EXPECT_LT(run.peak_bytes, static_cast<long long>(14 * document_bytes))
@@ -2932,7 +2936,7 @@ TEST(CliLimitCasesTest, EachLimitIsRefusedWithTheDocumentedMessage) {
 
     const auto result = RunCliCaptureStderr(args);
     EXPECT_EQ(result.exit_code, 3) << name << ": " << result.stdout_text.substr(0, 400);
-    EXPECT_NE(result.stdout_text.find(limit["cli"].string_val), std::string::npos)
+    EXPECT_NE(result.stdout_text.find(limit["message"].string_val), std::string::npos)
         << name << ": " << result.stdout_text.substr(0, 400);
     if (limit.HasKey("cliBody")) {
       EXPECT_NE(result.stdout_text.find(limit["cliBody"].string_val), std::string::npos)

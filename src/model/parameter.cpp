@@ -4,6 +4,7 @@
 #include <cctype>
 #include <unordered_set>
 
+#include "model/limit_messages.h"
 #include "util/string_util.h"
 
 namespace coverwise {
@@ -149,10 +150,7 @@ Error ValidateParameters(const std::vector<Parameter>& params) {
   // Checked before the per-parameter rules so an oversized model is rejected up
   // front, in particular before any caller starts a feasibility search over it.
   if (params.size() > kMaxParameters) {
-    return {Error::Code::kInvalidInput,
-            "Parameter count " + std::to_string(params.size()) + " exceeds maximum of " +
-                std::to_string(kMaxParameters),
-            ""};
+    return {Error::Code::kInvalidInput, ParameterCountExceededMessage(params.size()), ""};
   }
   std::unordered_set<std::string> seen_names;
   std::unordered_set<std::string> seen_folded_names;
@@ -172,10 +170,7 @@ Error ValidateParameters(const std::vector<Parameter>& params) {
               ""};
     }
     if (p.values.size() > kMaxValuesPerParameter) {
-      return {Error::Code::kInvalidInput,
-              "Parameter '" + p.name + "' has too many values (maximum " +
-                  std::to_string(kMaxValuesPerParameter) + ")",
-              ""};
+      return {Error::Code::kInvalidInput, ValueCountExceededMessage(p.name), ""};
     }
     std::unordered_set<std::string> seen_values;
     for (const auto& v : p.values) {

@@ -13,6 +13,7 @@
 #include "model/boundary.h"
 #include "model/constraint_ast.h"
 #include "model/constraint_parser.h"
+#include "model/limit_messages.h"
 #include "model/limits.h"
 #include "model/options_validation.h"
 #include "model/parameter.h"
@@ -79,7 +80,7 @@ bool ParseParameters(const JsonValue& json, std::vector<coverwise::model::Parame
     return false;
   }
   if (json.Items().size() > kMaxParameters) {
-    error = "parameters exceed maximum of " + std::to_string(kMaxParameters);
+    error = coverwise::model::ParameterCountExceededMessage(json.Items().size());
     return false;
   }
   for (size_t i = 0; i < json.Items().size(); ++i) {
@@ -102,8 +103,7 @@ bool ParseParameters(const JsonValue& json, std::vector<coverwise::model::Parame
       return false;
     }
     if (values_val.Items().size() > kMaxValuesPerParameter) {
-      error = "parameter '" + param.name + "' values exceed maximum of " +
-              std::to_string(kMaxValuesPerParameter);
+      error = coverwise::model::ValueCountExceededMessage(param.name);
       return false;
     }
     bool has_any_invalid = false;
@@ -334,8 +334,9 @@ bool ParseTests(const JsonValue& json, const std::vector<coverwise::model::Param
     error = std::string(field) + " must be a JSON array";
     return false;
   }
-  if (json.Items().size() > kMaxTests) {
-    error = std::string(field) + " exceed maximum of " + std::to_string(kMaxTests);
+  // Counted from the document: a row array keeps only the rows this check needs.
+  if (json.ElementCount() > kMaxTests) {
+    error = coverwise::model::RowCountExceededMessage(field, json.ElementCount());
     return false;
   }
 
@@ -481,7 +482,7 @@ bool ParseConstraintExpressions(const JsonValue& json, std::vector<std::string>&
     return false;
   }
   if (json.Items().size() > kMaxConstraints) {
-    error = "constraints exceed maximum of " + std::to_string(kMaxConstraints);
+    error = coverwise::model::ConstraintCountExceededMessage(json.Items().size());
     return false;
   }
   for (size_t i = 0; i < json.Items().size(); ++i) {

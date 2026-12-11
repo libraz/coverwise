@@ -14,7 +14,7 @@ Seven limits bound what a model may declare, and every surface applies the same 
 | UTF-8 bytes across one input's strings, combined | 1,048,576 (1 MiB) |
 | Bytes of one JSON document a surface reads | 67,108,864 (64 MiB) |
 
-In `extend`, `existing` and `seeds` share the one 100,000-row limit: over it, the call fails with `Existing and seed test count N exceeds maximum of 100000` (invalid input, exit code 3). Each array is still refused on its own above 100,000 by the surface reader.
+In `extend`, `existing` and `seeds` share the one 100,000-row limit: over it, the call fails with `Existing and seed test count N exceeds maximum of 100000` (invalid input, exit code 3). Each array is still refused on its own above 100,000, with `Existing test count N exceeds maximum of 100000` or `Seed test count N exceeds maximum of 100000`.
 
 The parameter count is what keeps constraint feasibility search bounded. The search walks one parameter per level, and a satisfying chain spends one node of the search budget per level, so nothing else limits how deep a search can go.
 
@@ -31,12 +31,12 @@ A limit is checked before generation starts, so a rejection costs nothing and na
 | JavaScript and TypeScript | `CoverwiseError` thrown, carrying the message |
 | C++ | The returned result's `error` is non-ok with `code` set to `kInvalidInput` |
 
-The messages name the limit and the value that exceeded it. From the command line they read like this:
+The messages name what exceeded a limit and the limit itself, and every surface words them the same way. One step past each limit they read:
 
-- `parameters exceed maximum of 1024`
-- `parameter 'p0' values exceed maximum of 16384`
-- `seeds exceed maximum of 100000`
-- `constraints exceed maximum of 256`
+- `Parameter count 1025 exceeds maximum of 1024`
+- `Parameter 'p0' has too many values (maximum 16384)`
+- `Seed test count 100001 exceeds maximum of 100000` — a `tests` array reads `Test count`, an `existing` array `Existing test count`
+- `Constraint count 257 exceeds maximum of 256`
 - `p0[0] exceeds 65536 UTF-8 bytes` — the offending string is named by its position
 - `Input strings exceed 1048576 UTF-8 bytes`
 

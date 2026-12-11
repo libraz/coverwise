@@ -19,6 +19,12 @@ import {
 } from '../src/ts/model/budget.js';
 import type { ChargedText } from '../src/ts/model/generate-options.js';
 import {
+  constraintCountExceeded,
+  parameterCountExceeded,
+  rowCountExceeded,
+  valueCountExceeded,
+} from '../src/ts/model/limit-messages.js';
+import {
   MAX_AGGREGATE_STRING_BYTES,
   MAX_CONSTRAINTS,
   MAX_PARAMETERS,
@@ -373,7 +379,7 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
     invalid('Invalid parameters: must be an array.');
   }
   if (parameters.length > MAX_PARAMETERS) {
-    invalid(`Invalid parameters: maximum is ${MAX_PARAMETERS}.`);
+    invalid(parameterCountExceeded(parameters.length));
   }
   const exactNames = new Set<string>();
   const foldedNames = new Set<string>();
@@ -405,9 +411,7 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
       invalid(`Parameter '${parameter.name}' must have at least one value`);
     }
     if (parameter.values.length > MAX_VALUES_PER_PARAMETER) {
-      invalid(
-        `Parameter '${parameter.name}' has too many values (maximum ${MAX_VALUES_PER_PARAMETER}).`,
-      );
+      invalid(valueCountExceeded(parameter.name));
     }
     validateBoundary(parameter, parameter.name);
     if (parameter.values.length === 0 && parameter.type === undefined) {
@@ -519,7 +523,7 @@ export function validateTestArray(
     invalid(`Invalid ${field}: must be an array.`);
   }
   if (tests.length > MAX_TESTS) {
-    invalid(`Invalid ${field}: maximum is ${MAX_TESTS} rows.`);
+    invalid(rowCountExceeded(field, tests.length));
   }
   for (let i = 0; i < tests.length; ++i) {
     const test = tests[i];
@@ -575,7 +579,7 @@ export function validateConstraints(constraints: unknown, aggregate?: StringBudg
     }
   }
   if (constraints.length > MAX_CONSTRAINTS) {
-    invalid(`Invalid constraints: maximum is ${MAX_CONSTRAINTS}.`);
+    invalid(constraintCountExceeded(constraints.length));
   }
   for (let i = 0; i < constraints.length; ++i) {
     validateStringBudget(constraints[i], chargedStringContext.constraintExpression(), aggregate);

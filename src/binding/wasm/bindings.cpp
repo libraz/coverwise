@@ -25,6 +25,7 @@
 #include "model/boundary.h"
 #include "model/constraint_parser.h"
 #include "model/error.h"
+#include "model/limit_messages.h"
 #include "model/limits.h"
 #include "model/options_validation.h"
 #include "model/parameter.h"
@@ -479,8 +480,7 @@ std::vector<coverwise::model::TestCase> ParseTestCases(
     const char* field, coverwise::model::ChargedTextReader& budget, bool allow_unknown = false) {
   const uint32_t count = js_tests.size();
   if (count > coverwise::model::kMaxTests) {
-    throw std::runtime_error("Invalid " + std::string(field) + ": maximum is " +
-                             std::to_string(coverwise::model::kMaxTests) + " rows.");
+    throw std::runtime_error(coverwise::model::RowCountExceededMessage(field, count));
   }
   std::vector<coverwise::model::TestCase> tests;
   tests.reserve(count);

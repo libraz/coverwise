@@ -10,6 +10,7 @@ import {
   hasBoundaryConfigs,
   optionsParameters,
 } from '../model/generate-options.js';
+import { existingAndSeedCountExceeded } from '../model/limit-messages.js';
 import { MAX_TESTS } from '../model/limits.js';
 import { type Parameter, ValueResolver } from '../model/parameter.js';
 import { type TestCase, UNASSIGNED } from '../model/test-case.js';
@@ -295,7 +296,7 @@ export class EngineInput {
           input: null,
           error: {
             code: ErrorCode.InvalidInput,
-            message: `Existing and seed test count ${rowCount} exceeds maximum of ${MAX_TESTS}`,
+            message: existingAndSeedCountExceeded(rowCount),
             detail: '',
           },
         };

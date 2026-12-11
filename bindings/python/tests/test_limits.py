@@ -1,9 +1,9 @@
 """Each documented input limit, one step past it, through the Python API.
 
 The limit-case table is shared with the CLI and WebAssembly runners: each case
-names a limit, how to build an input one step past it, and the message the
-command line gives. Python hands the model to the native CLI, so the CLI's
-message is the one a caller sees.
+names a limit, how to build an input one step past it, and the message every
+surface gives. Python hands the model to the native CLI, so it is the CLI that
+words the refusal a caller sees.
 """
 
 from __future__ import annotations
@@ -95,6 +95,6 @@ def test_a_limit_is_refused_with_the_documented_message(case: dict[str, Any]) ->
     error = excinfo.value
     assert error.code == "INVALID_INPUT"
     assert error.exit_code == 3
-    assert case["cli"] in str(error)
+    assert case["message"] in str(error)
     if "cliBody" in case:
         assert case["cliBody"] in json.dumps(error.report, separators=(",", ":"))

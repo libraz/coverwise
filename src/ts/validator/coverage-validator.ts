@@ -2,6 +2,7 @@
 
 import { type ConstraintNode, ConstraintResult } from '../model/constraint-ast.js';
 import { ErrorCode, type ErrorInfo, okError, surfaceErrorText } from '../model/error.js';
+import { testCountExceeded } from '../model/limit-messages.js';
 import { MAX_TESTS } from '../model/limits.js';
 import { type Parameter, validateParameters } from '../model/parameter.js';
 import {
@@ -56,7 +57,7 @@ function validateTestCount(testCount: number): ErrorInfo {
   return testCount > MAX_TESTS
     ? {
         code: ErrorCode.InvalidInput,
-        message: `Test count ${testCount} exceeds maximum of ${MAX_TESTS}`,
+        message: testCountExceeded(testCount),
         detail: '',
       }
     : okError();

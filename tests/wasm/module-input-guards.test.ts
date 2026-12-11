@@ -219,15 +219,19 @@ describe('the compiled module reading input on its own', () => {
       const analyzed = call(() => raw.analyzeCoverage(model(), rows, 2, []));
       expect(analyzed.error).toBe(true);
       expect(analyzed.code).toBe(INVALID_INPUT);
-      expect(analyzed.message).toBe(`Invalid tests: maximum is ${MAX_TESTS} rows.`);
+      expect(analyzed.message).toBe(`Test count ${MAX_TESTS + 1} exceeds maximum of ${MAX_TESTS}`);
 
       const extended = call(() => raw.extendTests(rows, { parameters: model() }));
       expect(extended.error).toBe(true);
-      expect(extended.message).toBe(`Invalid existing: maximum is ${MAX_TESTS} rows.`);
+      expect(extended.message).toBe(
+        `Existing test count ${MAX_TESTS + 1} exceeds maximum of ${MAX_TESTS}`,
+      );
 
       const generated = call(() => raw.generate({ parameters: model(), seeds: rows }));
       expect(generated.error).toBe(true);
-      expect(generated.message).toBe(`Invalid seeds: maximum is ${MAX_TESTS} rows.`);
+      expect(generated.message).toBe(
+        `Seed test count ${MAX_TESTS + 1} exceeds maximum of ${MAX_TESTS}`,
+      );
     });
 
     it('accepts a suite exactly at the ceiling', { timeout: 120_000 }, () => {

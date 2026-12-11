@@ -11,6 +11,7 @@
 
 #include "model/boundary.h"
 #include "model/boundary_values.h"
+#include "model/limit_messages.h"
 #include "model/limits.h"
 #include "util/string_util.h"
 
@@ -239,12 +240,10 @@ Error ValidateOptions(const GenerateOptions& options, ChargedText charged) {
     return Invalid("Seed must be an integer in [0, 4294967295]");
   }
   if (options.constraint_expressions.size() > kMaxConstraints) {
-    return Invalid("Constraint count " + std::to_string(options.constraint_expressions.size()) +
-                   " exceeds maximum of " + std::to_string(kMaxConstraints));
+    return Invalid(ConstraintCountExceededMessage(options.constraint_expressions.size()));
   }
   if (options.seeds.size() > kMaxTests) {
-    return Invalid("Seed test count " + std::to_string(options.seeds.size()) +
-                   " exceeds maximum of " + std::to_string(kMaxTests));
+    return Invalid(SeedCountExceededMessage(options.seeds.size()));
   }
 
   for (const auto& sub_model : options.sub_models) {

@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "model/limit_messages.h"
 #include "model/limits.h"
 #include "model/options_validation.h"
 #include "util/string_util.h"
@@ -188,11 +189,9 @@ AcceptedEngineInput AcceptEngineInput(GenerateOptions options,
     // refusal names the pair rather than a seed count the caller never wrote.
     const size_t row_count = existing.size() + options.seeds.size();
     if (row_count > model::kMaxTests) {
-      return AcceptedEngineInput(
-          model::Error{model::Error::Code::kInvalidInput,
-                       "Existing and seed test count " + std::to_string(row_count) +
-                           " exceeds maximum of " + std::to_string(model::kMaxTests),
-                       ""});
+      return AcceptedEngineInput(model::Error{model::Error::Code::kInvalidInput,
+                                              model::ExistingAndSeedCountExceededMessage(row_count),
+                                              ""});
     }
     // The gate charges the rows it is shown, so `existing` is shown to it as
     // leading seeds and split off again below.

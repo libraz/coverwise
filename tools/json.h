@@ -61,6 +61,12 @@ struct JsonValue {
   /// @brief Array elements, or object member values in insertion order.
   inline const std::vector<JsonValue>& Items() const;
 
+  /// @brief Number of elements the array held in the document.
+  ///
+  /// Equal to Items().size() except for a row array whose surplus rows the
+  /// parser dropped, where it is the count the caller wrote.
+  inline size_t ElementCount() const;
+
   /// @brief Key of the object member at @p index.
   inline const std::string& KeyAt(size_t index) const;
 
@@ -89,11 +95,17 @@ struct JsonValue {
 struct JsonMembers {
   std::vector<JsonValue> items;
   std::vector<std::shared_ptr<const std::string>> keys;
+  /// Elements parsed into an array, including any dropped from items.
+  size_t element_count = 0;
 };
 
 inline const std::vector<JsonValue>& JsonValue::Items() const {
   static const std::vector<JsonValue> kEmpty;
   return members ? members->items : kEmpty;
+}
+
+inline size_t JsonValue::ElementCount() const {
+  return type == JsonType::kArray && members ? members->element_count : 0;
 }
 
 inline const std::string& JsonValue::KeyAt(size_t index) const { return *members->keys[index]; }
@@ -183,8 +195,9 @@ class JsonParser {
   ///
   /// A row array (the document itself, or the value of a top-level "tests"
   /// key) keeps at most kMaxTests + 1 rows: later rows are still checked for
-  /// syntax and then dropped, so an over-limit suite is refused by the row-count
-  /// check without the whole tree being resident first.
+  /// syntax, counted in ElementCount(), and then dropped, so an over-limit suite
+  /// is refused by the row-count check without the whole tree being resident
+  /// first.
   JsonValue Parse() {
     SkipWhitespace();
     auto val = ParseValue(0, /*row_array=*/true);
@@ -461,6 +474,7 @@ class JsonParser {
     while (true) {
       auto element = ParseValue(depth);
       if (!error_.empty()) return {};
+      ++members->element_count;
       if (!row_array || members->items.size() <= coverwise::model::kMaxTests) {
         members->items.push_back(std::move(element));
       }

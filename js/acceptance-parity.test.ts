@@ -544,7 +544,7 @@ describe('a suite at the documented row limit', () => {
     for (const { api } of surfaces) {
       const error = capture(() => api.analyzeCoverage(parameters, tests, 1)) as CoverwiseError;
       expect(error.code).toBe('INVALID_INPUT');
-      expect(error.message).toContain('maximum is 100000 rows');
+      expect(error.message).toBe('Test count 100001 exceeds maximum of 100000');
     }
   });
 });
@@ -605,6 +605,125 @@ interface RawBudgetModule {
     constraints: unknown,
   ): RawResult;
 }
+
+// Each count limit is checked by whichever reader meets the input first: the
+// package's shape checks, the binding's row reader, or the model layer. All of
+// them word the refusal alike, and the count it names is the one the caller sent.
+describe('each count limit, in one sentence on every surface', () => {
+  let raw: RawBudgetModule;
+
+  beforeAll(async () => {
+    // @ts-expect-error — built by `yarn build:wasm`, aliased to dist/ in vitest.
+    const createModule = await import('../coverwise.js');
+    raw = (await createModule.default()) as RawBudgetModule;
+  });
+
+  const pair: Parameter[] = [
+    { name: 'a', values: ['x', 'y'] },
+    { name: 'b', values: ['1', '2'] },
+  ];
+  const rows = (count: number): TestCase[] => new Array(count).fill({ a: 'x', b: '1' });
+
+  type Call =
+    | { entry: 'generate'; input: GenerateInput }
+    | { entry: 'extend'; existing: TestCase[]; input: GenerateInput }
+    | { entry: 'analyze'; parameters: Parameter[]; tests: TestCase[] };
+
+  const cases: Array<{ limit: string; call: () => Call; message: string }> = [
+    {
+      limit: 'parameters',
+      call: () => ({
+        entry: 'generate',
+        input: {
+          parameters: Array.from({ length: 1025 }, (_, i) => ({ name: `p${i}`, values: ['v'] })),
+        },
+      }),
+      message: 'Parameter count 1025 exceeds maximum of 1024',
+    },
+    {
+      limit: 'values in one parameter',
+      call: () => ({
+        entry: 'generate',
+        input: {
+          parameters: [
+            { name: 'p0', values: Array.from({ length: 16385 }, (_, j) => `v${j}`) },
+            { name: 'p1', values: ['a'] },
+          ],
+        },
+      }),
+      message: "Parameter 'p0' has too many values (maximum 16384)",
+    },
+    {
+      limit: 'constraints',
+      call: () => ({
+        entry: 'generate',
+        input: { parameters: pair, constraints: new Array(257).fill('a = x') },
+      }),
+      message: 'Constraint count 257 exceeds maximum of 256',
+    },
+    {
+      limit: 'tests rows',
+      call: () => ({ entry: 'analyze', parameters: pair, tests: rows(100_001) }),
+      message: 'Test count 100001 exceeds maximum of 100000',
+    },
+    {
+      limit: 'seeds rows',
+      call: () => ({ entry: 'generate', input: { parameters: pair, seeds: rows(100_001) } }),
+      message: 'Seed test count 100001 exceeds maximum of 100000',
+    },
+    {
+      limit: 'existing rows',
+      call: () => ({ entry: 'extend', existing: rows(100_001), input: { parameters: pair } }),
+      message: 'Existing test count 100001 exceeds maximum of 100000',
+    },
+    {
+      limit: 'existing and seed rows together',
+      call: () => ({
+        entry: 'extend',
+        existing: rows(60_000),
+        input: { parameters: pair, seeds: rows(50_000) },
+      }),
+      message: 'Existing and seed test count 110000 exceeds maximum of 100000',
+    },
+  ];
+
+  /** The refusal a thrown-error surface gives, or null when it accepts. */
+  function thrown(api: typeof wasm | typeof pure, call: Call): string | null {
+    try {
+      if (call.entry === 'generate') {
+        api.generate(call.input);
+      } else if (call.entry === 'extend') {
+        api.extendTests(call.existing, call.input);
+      } else {
+        api.analyzeCoverage(call.parameters, call.tests, 2);
+      }
+      return null;
+    } catch (error) {
+      return (error as Error).message;
+    }
+  }
+
+  /** The refusal the compiled module reports, or null when it accepts. */
+  function reported(call: Call): string | null {
+    let result: RawResult;
+    if (call.entry === 'generate') {
+      result = raw.generate(call.input);
+    } else if (call.entry === 'extend') {
+      result = raw.extendTests(call.existing, call.input);
+    } else {
+      result = raw.analyzeCoverage(call.parameters, call.tests, 2, []);
+    }
+    return result.error === true ? (result.message ?? '') : null;
+  }
+
+  for (const { limit, call, message } of cases) {
+    it(`refuses too many ${limit} in the same words`, { timeout: MEASUREMENT_TIMEOUT_MS }, () => {
+      expect(thrown(wasm, call()), 'wasm').toBe(message);
+      expect(thrown(pure, call()), 'pure').toBe(message);
+      expect(reported(call()), 'module').toBe(message);
+    });
+  }
+});
 
 describe('the documented byte budgets', () => {
   let raw: RawBudgetModule;

@@ -11,6 +11,7 @@ import {
 } from './boundary-rules.js';
 import { aggregateBudgetExceeded, chargedStringContext, stringBudgetExceeded } from './budget.js';
 import { ErrorCode, type ErrorInfo, okError } from './error.js';
+import { constraintCountExceeded, seedCountExceeded } from './limit-messages.js';
 import {
   MAX_AGGREGATE_STRING_BYTES,
   MAX_CONSTRAINTS,
@@ -490,12 +491,10 @@ export function validateGenerateOptions(
     return invalid('maxTests must be a non-negative integer');
   }
   if (options.constraintExpressions.length > MAX_CONSTRAINTS) {
-    return invalid(
-      `Constraint count ${options.constraintExpressions.length} exceeds maximum of ${MAX_CONSTRAINTS}`,
-    );
+    return invalid(constraintCountExceeded(options.constraintExpressions.length));
   }
   if (options.seeds.length > MAX_TESTS) {
-    return invalid(`Seed test count ${options.seeds.length} exceeds maximum of ${MAX_TESTS}`);
+    return invalid(seedCountExceeded(options.seeds.length));
   }
 
   const byName = new Map(params.map((param) => [param.name, param]));
