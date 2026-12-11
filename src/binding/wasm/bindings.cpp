@@ -75,6 +75,26 @@ struct InputError : std::exception {
   coverwise::model::Error error;
 };
 
+/// @brief The refusal for caller text that holds an unpaired surrogate.
+///
+/// Worded as the npm wrapper words it: such a string has no UTF-8 form, so every
+/// surface refuses it on every field alike.
+std::string UnpairedSurrogateMessage(const std::string& context) {
+  return context + " contains an unpaired surrogate, which is not valid UTF-8";
+}
+
+/// @brief Refuse caller text that holds an encoded surrogate.
+///
+/// @param context Produces what the string is, from ChargedStringContext. It runs
+///        only for a string that is being refused, so a clean string pays for the
+///        scan alone.
+template <typename Context>
+void RequireWellFormedText(const std::string& text, Context&& context) {
+  if (coverwise::binding::ContainsEncodedSurrogate(text)) {
+    throw std::runtime_error(UnpairedSurrogateMessage(context()));
+  }
+}
+
 /// @brief Charge one row value against the documented byte budgets.
 ///
 /// A row array is the largest thing a caller hands over and the only one the
@@ -92,10 +112,13 @@ struct InputError : std::exception {
 /// not word a limit of its own.
 void ChargeRowValue(const std::string& text, const char* field, uint32_t row_index,
                     coverwise::model::ChargedTextReader& budget) {
+  const auto context = [&] {
+    return coverwise::model::ChargedStringContext(coverwise::model::ChargedString::kRowValue,
+                                                  {field, row_index});
+  };
+  RequireWellFormedText(text, context);
   if (text.size() > coverwise::model::kMaxStringBytes) {
-    throw std::runtime_error(
-        coverwise::model::StringBudgetExceededMessage(coverwise::model::ChargedStringContext(
-            coverwise::model::ChargedString::kRowValue, {field, row_index})));
+    throw std::runtime_error(coverwise::model::StringBudgetExceededMessage(context()));
   }
   budget.Charge(text.size());
 }
@@ -143,9 +166,13 @@ void AppendConstraintExpressions(const std::optional<JsArray>& js_constraints,
   const uint32_t count = js_constraints->size();
   expressions.reserve(expressions.size() + count);
   for (uint32_t i = 0; i < count; ++i) {
-    expressions.push_back(js_constraints->At(i)
-                              .RequireScalar(kConstraintsMessage)
-                              .RequireString(kConstraintsMessage));
+    std::string expression =
+        js_constraints->At(i).RequireScalar(kConstraintsMessage).RequireString(kConstraintsMessage);
+    RequireWellFormedText(expression, [] {
+      return coverwise::model::ChargedStringContext(
+          coverwise::model::ChargedString::kConstraintExpression, {});
+    });
+    expressions.push_back(std::move(expression));
   }
 }
 
@@ -174,6 +201,10 @@ coverwise::model::Parameter ParseParameter(
 
   const std::string name_message = "Parameter name must be a non-empty string";
   param.name = js_param.RequireScalar("name", name_message).RequireString(name_message);
+  RequireWellFormedText(param.name, [&] {
+    return coverwise::model::ChargedStringContext(coverwise::model::ChargedString::kParameterName,
+                                                  {param.name});
+  });
 
   const JsArray js_values = js_param.RequireArray(
       "values", "Parameter '" + param.name + "' must have at least one value");
@@ -187,11 +218,17 @@ coverwise::model::Parameter ParseParameter(
   bool has_classes = false;
 
   const val string_ctor = val::global("String");
+  const auto check_text = [&](const std::string& text, coverwise::model::ChargedString kind,
+                              uint32_t index) {
+    RequireWellFormedText(
+        text, [&] { return coverwise::model::ChargedStringContext(kind, {param.name, index}); });
+  };
   for (uint32_t i = 0; i < count; ++i) {
     const JsValue item = js_values.At(i);
     if (auto scalar = item.TryScalar()) {
       // Scalar value — convert to string
       param.values.push_back(scalar->ToText(string_ctor));
+      check_text(param.values.back(), coverwise::model::ChargedString::kParameterValue, i);
       invalid_flags.push_back(false);
       aliases.emplace_back();
       eq_classes.emplace_back();
@@ -204,6 +241,7 @@ coverwise::model::Parameter ParseParameter(
         "Invalid value at " + where + ": expected string, number, or boolean.";
     const JsObject entry = item.RequireObject(value_message);
     param.values.push_back(entry.RequireScalar("value", value_message).ToText(string_ctor));
+    check_text(param.values.back(), coverwise::model::ChargedString::kParameterValue, i);
 
     const std::string flag_message = "Invalid flag at " + where + " must be boolean.";
     bool is_invalid = false;
@@ -220,6 +258,7 @@ coverwise::model::Parameter ParseParameter(
       value_aliases.reserve(alias_count);
       for (uint32_t a = 0; a < alias_count; ++a) {
         value_aliases.push_back(js_aliases->RequireNonEmptyStringAt(a, alias_message));
+        check_text(value_aliases.back(), coverwise::model::ChargedString::kValueAlias, i);
       }
       if (!value_aliases.empty()) has_aliases = true;
     }
@@ -230,6 +269,7 @@ coverwise::model::Parameter ParseParameter(
     std::string eq_class;
     if (auto js_class = entry.OptionalScalar("class", class_message)) {
       eq_class = js_class->RequireString(class_message);
+      check_text(eq_class, coverwise::model::ChargedString::kEquivalenceClass, i);
     }
     if (!eq_class.empty()) has_classes = true;
     eq_classes.push_back(std::move(eq_class));
@@ -380,6 +420,12 @@ coverwise::model::TestCase ParseTestCase(const JsObject& js_test,
 
   js_test.ForEachEntry(ctx.object_ctor, [&](const std::string& key, const JsValue& cell) {
     auto it = ctx.param_index.find(key);
+    // A key naming no parameter is still caller text, and it is the only kind
+    // of key left to check: a declared name was refused when it was read.
+    if (it == ctx.param_index.end() && coverwise::binding::ContainsEncodedSurrogate(key)) {
+      throw std::runtime_error("Invalid " + std::string(field) + "[" + std::to_string(row_index) +
+                               "]: a key contains an unpaired surrogate, which is not valid UTF-8");
+    }
     // The message is composed only for a cell that is being rejected: building
     // one per cell would cost more than the check it describes.
     auto scalar = cell.TryScalar();
@@ -457,9 +503,17 @@ coverwise::model::WeightConfig ParseWeights(const JsObject& js_weights) {
   coverwise::model::WeightConfig weights;
   const val object_ctor = val::global("Object");
   js_weights.ForEachEntry(object_ctor, [&](const std::string& param_name, const JsValue& entry) {
+    RequireWellFormedText(param_name, [] {
+      return coverwise::model::ChargedStringContext(
+          coverwise::model::ChargedString::kWeightParameterName, {});
+    });
     const JsObject param_weights =
         entry.RequireObject("Invalid weights." + param_name + ": must be an object.");
     param_weights.ForEachEntry(object_ctor, [&](const std::string& value_name, const JsValue& raw) {
+      RequireWellFormedText(value_name, [] {
+        return coverwise::model::ChargedStringContext(
+            coverwise::model::ChargedString::kWeightValueName, {});
+      });
       const std::string message =
           "Invalid weight for " + param_name + "=" + value_name + ": must be finite and positive.";
       const double weight = raw.RequireScalar(message).RequireNumber(message);
@@ -488,6 +542,10 @@ std::vector<coverwise::model::SubModel> ParseSubModels(const JsArray& js_sub_mod
       // An empty name is carried through so the model layer words its rejection
       // as it does on every other surface.
       sm.parameter_names.push_back(js_names.RequireStringAt(j, message));
+      RequireWellFormedText(sm.parameter_names.back(), [] {
+        return coverwise::model::ChargedStringContext(
+            coverwise::model::ChargedString::kSubModelParameterName, {});
+      });
     }
     // Required, as on every other surface. Validated as a positive integer; a
     // fractional or zero strength would otherwise be silently truncated.

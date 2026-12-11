@@ -43,6 +43,7 @@
 #include <emscripten/em_js.h>
 #include <emscripten/val.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <stdexcept>
@@ -365,6 +366,18 @@ class JsValue {
  private:
   emscripten::val value_;
 };
+
+/// @brief Whether converted text carries an encoded UTF-16 surrogate.
+///
+/// A lone surrogate in a JS string reaches C++ as the three bytes ED A0..BF
+/// 80..BF. Well-formed UTF-8 never has a byte above 9F after ED, so scanning the
+/// converted bytes finds it without another call into JavaScript.
+inline bool ContainsEncodedSurrogate(const std::string& text) {
+  for (size_t at = text.find('\xED'); at != std::string::npos; at = text.find('\xED', at + 1)) {
+    if (at + 1 < text.size() && static_cast<unsigned char>(text[at + 1]) >= 0xA0) return true;
+  }
+  return false;
+}
 
 /// @brief A value already known to be a string, a boolean, or a number.
 ///
