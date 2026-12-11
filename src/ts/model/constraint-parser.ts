@@ -133,7 +133,7 @@ function resolveComparison(
       valueIndex: 0,
       error: {
         code: ErrorCode.ConstraintError,
-        message: `Unknown value '${valueName}' for parameter '${paramName}'`,
+        message: `Unknown value '${valueName}' for parameter '${params[paramIdx].name}'`,
         detail: `Available values: ${available}`,
       },
     };

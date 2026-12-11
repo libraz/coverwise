@@ -510,16 +510,16 @@ function globMatchCodepoints(patternCodepoints: string[], textCodepoints: string
   let starTi = 0;
 
   while (ti < textCodepoints.length) {
-    if (
+    if (pi < patternCodepoints.length && patternCodepoints[pi] === '*') {
+      starPi = pi;
+      starTi = ti;
+      pi++;
+    } else if (
       pi < patternCodepoints.length &&
       (patternCodepoints[pi] === '?' || patternCodepoints[pi] === textCodepoints[ti])
     ) {
       pi++;
       ti++;
-    } else if (pi < patternCodepoints.length && patternCodepoints[pi] === '*') {
-      starPi = pi;
-      starTi = ti;
-      pi++;
     } else if (starPi !== -1) {
       pi = starPi + 1;
       starTi++;

@@ -79,7 +79,7 @@ ResolvedComparison ResolveComparison(const std::string& param_name, const std::s
     return {0,
             0,
             {Error::Code::kConstraintError,
-             "Unknown value '" + value_name + "' for parameter '" + param_name + "'",
+             "Unknown value '" + value_name + "' for parameter '" + params[param_idx].name + "'",
              "Available values: " + available}};
   }
 

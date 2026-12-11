@@ -6,6 +6,17 @@ import { parseConstraint } from './constraint-parser.js';
 import { ErrorCode } from './error.js';
 import { Parameter } from './parameter.js';
 
+describe('unknown value errors', () => {
+  it('name the declared parameter whichever way it was spelled', () => {
+    const params = [new Parameter('os', ['win', 'mac'])];
+    for (const expression of ['OS = linux', 'OS IN {linux}', 'OS LIKE linux']) {
+      const result = parseConstraint(expression, params);
+      expect(result.error.code, expression).toBe(ErrorCode.ConstraintError);
+      expect(result.error.message, expression).toBe("Unknown value 'linux' for parameter 'os'");
+    }
+  });
+});
+
 describe('constraint parser safety limits', () => {
   it('uses strict finite decimal grammar', () => {
     const params = [new Parameter('n', ['0', '0.5', '1000'])];

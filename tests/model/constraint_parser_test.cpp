@@ -212,6 +212,15 @@ TEST(ConstraintParserTest, UnknownValue) {
   EXPECT_NE(result.error.message.find("unknown"), std::string::npos);
 }
 
+TEST(ConstraintParserTest, UnknownValueNamesTheDeclaredParameter) {
+  auto params = MakeParams();
+  for (const char* expression : {"OS = linuxx", "OS IN {linuxx}", "OS LIKE linuxx"}) {
+    auto result = ParseConstraint(expression, params);
+    ASSERT_FALSE(result.error.ok()) << expression;
+    EXPECT_EQ(result.error.message, "Unknown value 'linuxx' for parameter 'os'") << expression;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // IF/THEN/ELSE
 // ---------------------------------------------------------------------------
@@ -429,6 +438,21 @@ TEST(ConstraintParserTest, LikeCaseFoldingIsAsciiOnly) {
   auto accented = ParseConstraint("label LIKE café*", params);
   ASSERT_TRUE(accented.error.ok()) << accented.error.message;
   EXPECT_EQ(accented.constraint->Evaluate({1}), ConstraintResult::kFalse);
+}
+
+TEST(ConstraintParserTest, LikeWildcardMatchesTextHoldingTheWildcardCharacter) {
+  using coverwise::model::LikeNode;
+  EXPECT_TRUE(LikeNode::GlobMatch("a*", "a*b"));
+  EXPECT_TRUE(LikeNode::GlobMatch("*b", "*ab"));
+  EXPECT_TRUE(LikeNode::GlobMatch("*", "*"));
+  EXPECT_TRUE(LikeNode::GlobMatch("a*b", "a*b"));
+}
+
+TEST(ConstraintParserTest, LikeDistinguishesEncodedSurrogates) {
+  using coverwise::model::LikeNode;
+  EXPECT_FALSE(LikeNode::GlobMatch("\xED\xA0\x80", "\xED\xB0\x80"));
+  EXPECT_TRUE(LikeNode::GlobMatch("\xED\xA0\x80", "\xED\xA0\x80"));
+  EXPECT_FALSE(LikeNode::GlobMatch("\xED\xA0\x80", "\xED"));
 }
 
 // Without a wildcard, LIKE is an equality test: it resolves aliases and case

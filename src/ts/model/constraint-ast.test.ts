@@ -426,6 +426,18 @@ describe('ParamNotEqualsNode', () => {
 });
 
 describe('globMatch', () => {
+  it('lets a wildcard match text that holds the wildcard character', () => {
+    expect(globMatch('a*', 'a*b')).toBe(true);
+    expect(globMatch('*b', '*ab')).toBe(true);
+    expect(globMatch('*', '*')).toBe(true);
+    expect(globMatch('a*b', 'a*b')).toBe(true);
+  });
+
+  it('tells lone surrogates apart', () => {
+    expect(globMatch('\ud800', '\udc00')).toBe(false);
+    expect(globMatch('\ud800', '\ud800')).toBe(true);
+  });
+
   it('matches exact strings', () => {
     expect(globMatch('hello', 'hello')).toBe(true);
     expect(globMatch('hello', 'world')).toBe(false);

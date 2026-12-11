@@ -49,7 +49,7 @@ void Utf8Codepoints(const std::string& value, std::vector<uint32_t>& result) {
     const bool surrogate = codepoint >= 0xD800 && codepoint <= 0xDFFF;
     if (valid && !overlong && surrogate) {
       // An encoded surrogate is one unmatched unit, like a lone surrogate in a JS string.
-      result.push_back(0x110000u + first);
+      result.push_back(0x110000u + codepoint);
       i += length;
     } else if (!valid || overlong || stray || codepoint > 0x10FFFF) {
       // Preserve malformed input deterministically as one unmatched byte.
@@ -372,15 +372,15 @@ bool LikeNode::GlobMatch(const std::vector<uint32_t>& pattern_codepoints,
   size_t star_ti = 0;
 
   while (ti < text_codepoints.size()) {
-    if (pi < pattern_codepoints.size() && (pattern_codepoints[pi] == static_cast<uint32_t>('?') ||
-                                           pattern_codepoints[pi] == text_codepoints[ti])) {
-      ++pi;
-      ++ti;
-    } else if (pi < pattern_codepoints.size() &&
-               pattern_codepoints[pi] == static_cast<uint32_t>('*')) {
+    if (pi < pattern_codepoints.size() && pattern_codepoints[pi] == static_cast<uint32_t>('*')) {
       star_pi = pi;
       star_ti = ti;
       ++pi;
+    } else if (pi < pattern_codepoints.size() &&
+               (pattern_codepoints[pi] == static_cast<uint32_t>('?') ||
+                pattern_codepoints[pi] == text_codepoints[ti])) {
+      ++pi;
+      ++ti;
     } else if (star_pi != std::string::npos) {
       pi = star_pi + 1;
       ++star_ti;
