@@ -47,6 +47,14 @@ bool IsComparisonToken(TokenType type) {
          type == TokenType::kGreaterEqual;
 }
 
+/// End of an identifier run starting at `start`, which may lead with one '+'.
+size_t ScanIdentRun(const std::string& value, size_t start) {
+  size_t j = start;
+  if (value[j] == '+') ++j;
+  while (j < value.size() && IsIdentChar(value[j])) ++j;
+  return j;
+}
+
 /// Scan the longest prefix accepted by the shared strict decimal grammar.
 size_t ScanDecimal(const std::string& value, size_t start, bool allow_sign_or_leading_dot) {
   size_t i = start;
@@ -195,13 +203,14 @@ TokenizeResult Tokenize(const std::string& expr) {
     // LIKE pattern: after the LIKE keyword, consume a glob pattern. This must be
     // checked before the number branch so a pattern that starts with a digit
     // (e.g. version LIKE 1.*) is read as a pattern rather than a decimal literal
-    // that then chokes on '*'.
+    // that then chokes on '*'. A pattern may lead with '+' like it may lead with '-'.
     if (expect_pattern) {
-      size_t j = i;
+      const size_t body = expr[i] == '+' ? i + 1 : i;
+      size_t j = body;
       while (j < len && IsGlobPatternChar(expr[j])) {
         ++j;
       }
-      if (j > i) {
+      if (j > body) {
         std::string pattern = expr.substr(i, j - i);
         tokens.push_back({TokenType::kIdentifier, pattern, start});
         i = j;
@@ -210,41 +219,46 @@ TokenizeResult Tokenize(const std::string& expr) {
       }
     }
 
-    // Number literal. Signs and a leading dot are accepted only after an operator,
-    // preserving string values such as "-1" inside IN sets as identifiers.
+    // Number literal. Signs and a leading dot are accepted only after a comparison
+    // operator, preserving string values such as "-1" inside IN sets as identifiers.
+    // A leading '+' is also a value start inside an IN set, like '-' is.
     const bool after_comparison = !tokens.empty() && IsComparisonToken(tokens.back().type);
+    const bool after_set_open = !tokens.empty() && (tokens.back().type == TokenType::kLBrace ||
+                                                    tokens.back().type == TokenType::kComma);
     const bool numeric_start =
         IsAsciiDigit(expr[i]) ||
         (after_comparison && ((expr[i] == '+' || expr[i] == '-') ||
-                              (expr[i] == '.' && i + 1 < len && IsAsciiDigit(expr[i + 1]))));
+                              (expr[i] == '.' && i + 1 < len && IsAsciiDigit(expr[i + 1])))) ||
+        (after_set_open && expr[i] == '+');
     if (numeric_start) {
-      size_t j = ScanDecimal(expr, i, after_comparison);
-      // If followed by identifier chars, it's actually an identifier (e.g., "3d")
-      if (j > i && j < len && IsIdentChar(expr[j]) && expr[i] != '+') {
-        j = i;
-        while (j < len && IsIdentChar(expr[j])) {
-          ++j;
-        }
+      size_t j = ScanDecimal(expr, i, after_comparison || after_set_open);
+      // If followed by identifier chars, it's actually an identifier (e.g., "3d", "+5x")
+      if (j > i && j < len && IsIdentChar(expr[j])) {
+        j = ScanIdentRun(expr, i);
         std::string word = expr.substr(i, j - i);
         tokens.push_back({TokenType::kIdentifier, word, start});
       } else if (j > i) {
         std::string num = expr.substr(i, j - i);
         tokens.push_back({TokenType::kNumber, num, start});
-      } else if (expr[i] != '+' && IsIdentChar(expr[i])) {
-        // ScanDecimal found no number (e.g. a value like "-foo" after '='). Treat
+      } else if (IsIdentChar(expr[i]) ||
+                 (expr[i] == '+' && i + 1 < len && IsIdentChar(expr[i + 1]))) {
+        // ScanDecimal found no number (e.g. a value like "-foo" or "+foo" after '='). Treat
         // it as an identifier value, matching how the same token is accepted
         // inside an IN set, instead of rejecting a non-numeric value that starts
         // with a sign.
-        j = i;
-        while (j < len && IsIdentChar(expr[j])) {
-          ++j;
-        }
+        j = ScanIdentRun(expr, i);
         tokens.push_back({TokenType::kIdentifier, expr.substr(i, j - i), start});
-      } else {
+      } else if (after_comparison) {
         return {{},
                 {Error::Code::kConstraintError,
                  "Invalid decimal literal at position " + std::to_string(start),
                  "Expected a finite decimal number"}};
+      } else {
+        return {{},
+                {Error::Code::kConstraintError,
+                 "Unexpected character '" + std::string(1, expr[i]) + "' at position " +
+                     std::to_string(start),
+                 ""}};
       }
       i = j;
       expect_pattern = false;

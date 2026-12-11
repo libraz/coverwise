@@ -221,6 +221,65 @@ TEST(ConstraintParserTest, UnknownValueNamesTheDeclaredParameter) {
   }
 }
 
+// A value may begin with '+' wherever it may begin with '-': after a comparison
+// operator, inside an IN set, and after LIKE.
+TEST(ConstraintParserTest, ValueStartingWithPlusIsReadInEveryValuePosition) {
+  std::vector<Parameter> params = {{"a", {"+1", "+foo", "-foo", "1", "+5x"}, {}}};
+
+  struct Case {
+    const char* expression;
+    std::vector<uint32_t> true_for;
+  };
+  const std::vector<Case> cases = {
+      {"a = +1", {0}},
+      {"a = +foo", {1}},
+      {"a = -foo", {2}},
+      {"a = +5x", {4}},
+      {"a != +foo", {0, 2, 3, 4}},
+      {"a IN {+1}", {0}},
+      {"a IN {+1, +foo}", {0, 1}},
+      {"a IN {1, +foo, -foo}", {1, 2, 3}},
+      {"a IN {+5x}", {4}},
+      {"a LIKE +foo", {1}},
+      {"a LIKE +1", {0}},
+      {"a LIKE +f*", {1}},
+  };
+  for (const auto& c : cases) {
+    auto result = ParseConstraint(c.expression, params);
+    ASSERT_TRUE(result.error.ok()) << c.expression << ": " << result.error.message;
+    for (uint32_t index = 0; index < params[0].values.size(); ++index) {
+      bool expected = false;
+      for (uint32_t t : c.true_for) expected = expected || t == index;
+      EXPECT_EQ(result.constraint->Evaluate({index}),
+                expected ? ConstraintResult::kTrue : ConstraintResult::kFalse)
+          << c.expression << " value index " << index;
+    }
+  }
+}
+
+// '+' is a value-start character only; elsewhere, and with nothing after it, it
+// stays an unexpected character or an invalid literal at the same position.
+TEST(ConstraintParserTest, PlusOutsideValueStartIsStillRejected) {
+  std::vector<Parameter> params = {{"a", {"+1", "+foo", "-foo", "1", "+5x"}, {}}};
+
+  struct Case {
+    const char* expression;
+    const char* message;
+  };
+  const std::vector<Case> cases = {
+      {"a+b", "Unexpected character '+' at position 1"},
+      {"a = +", "Invalid decimal literal at position 4"},
+      {"a IN {+}", "Unexpected character '+' at position 6"},
+      {"a IN {1, +}", "Unexpected character '+' at position 9"},
+      {"a LIKE +", "Unexpected character '+' at position 7"},
+  };
+  for (const auto& c : cases) {
+    auto result = ParseConstraint(c.expression, params);
+    ASSERT_FALSE(result.error.ok()) << c.expression;
+    EXPECT_EQ(result.error.message, c.message) << c.expression;
+  }
+}
+
 // ---------------------------------------------------------------------------
 // IF/THEN/ELSE
 // ---------------------------------------------------------------------------

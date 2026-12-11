@@ -17,6 +17,55 @@ describe('unknown value errors', () => {
   });
 });
 
+describe('values starting with a plus sign', () => {
+  const params = [new Parameter('a', ['+1', '+foo', '-foo', '1', '+5x'])];
+
+  // A value may begin with '+' wherever it may begin with '-': after a comparison
+  // operator, inside an IN set, and after LIKE.
+  it('are read in every value position', () => {
+    const cases: Array<[string, number[]]> = [
+      ['a = +1', [0]],
+      ['a = +foo', [1]],
+      ['a = -foo', [2]],
+      ['a = +5x', [4]],
+      ['a != +foo', [0, 2, 3, 4]],
+      ['a IN {+1}', [0]],
+      ['a IN {+1, +foo}', [0, 1]],
+      ['a IN {1, +foo, -foo}', [1, 2, 3]],
+      ['a IN {+5x}', [4]],
+      ['a LIKE +foo', [1]],
+      ['a LIKE +1', [0]],
+      ['a LIKE +f*', [1]],
+    ];
+    for (const [expression, trueFor] of cases) {
+      const result = parseConstraint(expression, params);
+      expect(result.error.code, expression).toBe(ErrorCode.Ok);
+      for (let index = 0; index < 5; index++) {
+        expect(result.constraint?.evaluate([index]), `${expression} value index ${index}`).toBe(
+          trueFor.includes(index) ? ConstraintResult.True : ConstraintResult.False,
+        );
+      }
+    }
+  });
+
+  // '+' is a value-start character only; elsewhere, and with nothing after it, it
+  // stays an unexpected character or an invalid literal at the same position.
+  it('are rejected outside a value start with the same message and position', () => {
+    const cases: Array<[string, string]> = [
+      ['a+b', "Unexpected character '+' at position 1"],
+      ['a = +', 'Invalid decimal literal at position 4'],
+      ['a IN {+}', "Unexpected character '+' at position 6"],
+      ['a IN {1, +}', "Unexpected character '+' at position 9"],
+      ['a LIKE +', "Unexpected character '+' at position 7"],
+    ];
+    for (const [expression, message] of cases) {
+      const result = parseConstraint(expression, params);
+      expect(result.error.code, expression).toBe(ErrorCode.ConstraintError);
+      expect(result.error.message, expression).toBe(message);
+    }
+  });
+});
+
 describe('constraint parser safety limits', () => {
   it('uses strict finite decimal grammar', () => {
     const params = [new Parameter('n', ['0', '0.5', '1000'])];

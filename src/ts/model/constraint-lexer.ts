@@ -100,6 +100,18 @@ function isComparisonToken(type: TokenType): boolean {
   );
 }
 
+/// End of an identifier run starting at `start`, which may lead with one '+'.
+function scanIdentRun(value: string, start: number): number {
+  let j = start;
+  if (value[j] === '+') {
+    j++;
+  }
+  while (j < value.length && isIdentChar(value[j])) {
+    j++;
+  }
+  return j;
+}
+
 function scanDecimal(value: string, start: number, allowSignOrLeadingDot: boolean): number {
   let i = start;
   if (allowSignOrLeadingDot && (value[i] === '+' || value[i] === '-')) {
@@ -269,13 +281,14 @@ export function tokenize(expr: string): TokenizeResult {
     // LIKE pattern: after the LIKE keyword, consume a glob pattern. This must be
     // checked before the number branch so a pattern that starts with a digit
     // (e.g. version LIKE 1.*) is read as a pattern rather than a decimal literal
-    // that then chokes on '*'.
+    // that then chokes on '*'. A pattern may lead with '+' like it may lead with '-'.
     if (expectPattern) {
-      let j = i;
+      const body = expr[i] === '+' ? i + 1 : i;
+      let j = body;
       while (j < len && isGlobPatternChar(expr[j])) {
         j++;
       }
-      if (j > i) {
+      if (j > body) {
         const pattern = expr.substring(i, j);
         tokens.push({ type: TokenType.Identifier, text: pattern, position: start });
         i = j;
@@ -284,45 +297,55 @@ export function tokenize(expr: string): TokenizeResult {
       }
     }
 
-    // Number literal. Signs and a leading dot are accepted only after an operator,
-    // preserving string values such as '-1' inside IN sets as identifiers.
-    const afterComparison = tokens.length > 0 && isComparisonToken(tokens[tokens.length - 1].type);
+    // Number literal. Signs and a leading dot are accepted only after a comparison
+    // operator, preserving string values such as '-1' inside IN sets as identifiers.
+    // A leading '+' is also a value start inside an IN set, like '-' is.
+    const previous = tokens.length > 0 ? tokens[tokens.length - 1].type : undefined;
+    const afterComparison = previous !== undefined && isComparisonToken(previous);
+    const afterSetOpen = previous === TokenType.LBrace || previous === TokenType.Comma;
     const numericStart =
       isDigit(expr[i]) ||
       (afterComparison &&
         (expr[i] === '+' ||
           expr[i] === '-' ||
-          (expr[i] === '.' && i + 1 < len && isDigit(expr[i + 1]))));
+          (expr[i] === '.' && i + 1 < len && isDigit(expr[i + 1])))) ||
+      (afterSetOpen && expr[i] === '+');
     if (numericStart) {
-      let j = scanDecimal(expr, i, afterComparison);
-      // If followed by identifier chars, it's actually an identifier (e.g., "3d")
-      if (j > i && j < len && isIdentChar(expr[j]) && expr[i] !== '+') {
-        j = i;
-        while (j < len && isIdentChar(expr[j])) {
-          j++;
-        }
+      let j = scanDecimal(expr, i, afterComparison || afterSetOpen);
+      // If followed by identifier chars, it's actually an identifier (e.g., "3d", "+5x")
+      if (j > i && j < len && isIdentChar(expr[j])) {
+        j = scanIdentRun(expr, i);
         const word = expr.substring(i, j);
         tokens.push({ type: TokenType.Identifier, text: word, position: start });
       } else if (j > i) {
         const num = expr.substring(i, j);
         tokens.push({ type: TokenType.Number, text: num, position: start });
-      } else if (expr[i] !== '+' && isIdentChar(expr[i])) {
-        // scanDecimal found no number (e.g. a value like '-foo' after '='). Treat
+      } else if (
+        isIdentChar(expr[i]) ||
+        (expr[i] === '+' && i + 1 < len && isIdentChar(expr[i + 1]))
+      ) {
+        // scanDecimal found no number (e.g. a value like '-foo' or '+foo' after '='). Treat
         // it as an identifier value, matching how the same token is accepted
         // inside an IN set, instead of rejecting a non-numeric value that starts
         // with a sign.
-        j = i;
-        while (j < len && isIdentChar(expr[j])) {
-          j++;
-        }
+        j = scanIdentRun(expr, i);
         tokens.push({ type: TokenType.Identifier, text: expr.substring(i, j), position: start });
-      } else {
+      } else if (afterComparison) {
         return {
           tokens: [],
           error: {
             code: ErrorCode.ConstraintError,
             message: `Invalid decimal literal at position ${start}`,
             detail: 'Expected a finite decimal number',
+          },
+        };
+      } else {
+        return {
+          tokens: [],
+          error: {
+            code: ErrorCode.ConstraintError,
+            message: `Unexpected character '${expr[i]}' at position ${start}`,
+            detail: '',
           },
         };
       }
