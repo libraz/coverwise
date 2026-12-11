@@ -752,6 +752,21 @@ export function computeClassCoverage(
   strength: number,
   constraints: ConstraintNode[] = [],
 ): ClassCoverageReport {
+  return measureClassCoverage(params, tests, strength, constraints, true);
+}
+
+/**
+ * Class coverage of a suite, with the input row limit optional.
+ *
+ * @param enforceRowLimit False only for a suite the engine generated itself.
+ */
+function measureClassCoverage(
+  params: Parameter[],
+  tests: TestCase[],
+  strength: number,
+  constraints: ConstraintNode[],
+  enforceRowLimit: boolean,
+): ClassCoverageReport {
   const report: ClassCoverageReport = {
     totalClassTuples: 0,
     coveredClassTuples: 0,
@@ -779,9 +794,11 @@ export function computeClassCoverage(
     return report;
   }
 
-  report.error = validateTestCount(tests.length);
-  if (report.error.code !== ErrorCode.Ok) {
-    return report;
+  if (enforceRowLimit) {
+    report.error = validateTestCount(tests.length);
+    if (report.error.code !== ErrorCode.Ok) {
+      return report;
+    }
   }
 
   report.error = validateSatisfiableModel(params, constraints);
@@ -957,7 +974,8 @@ export function annotateClassCoverage(
     return;
   }
 
-  const classReport = computeClassCoverage(params, result.tests, strength, constraints);
+  // The row limit bounds a suite handed in, not one the engine produced.
+  const classReport = measureClassCoverage(params, result.tests, strength, constraints, false);
   if (classReport.error.code !== ErrorCode.Ok) {
     if (result.error.code === ErrorCode.Ok) {
       result.error = classReport.error;

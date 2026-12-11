@@ -95,7 +95,8 @@ ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& pa
 ///
 /// Checks whether any parameter has equivalence classes defined. If so,
 /// computes class coverage and sets the class_coverage optional
-/// fields on the result.
+/// fields on the result. The kMaxTests row limit is not applied to result.tests:
+/// it bounds a suite handed in, and a result holds the engine's own output.
 /// @param result The generate result to annotate (modified in place).
 /// @param params The parameter definitions (with equivalence classes).
 /// @param strength The coverage strength used for generation.

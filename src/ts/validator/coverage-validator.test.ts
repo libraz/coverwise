@@ -498,6 +498,20 @@ describe('computeClassCoverage', () => {
 });
 
 describe('annotateClassCoverage', () => {
+  it('annotates a result longer than the input row limit', () => {
+    const parameter = new Parameter('p', ['0']);
+    parameter.setEquivalenceClasses(['only']);
+    const result: GenerateResult = createGenerateResult();
+    result.tests = new Array<TestCase>(MAX_TESTS + 1).fill({ values: [0] });
+
+    annotateClassCoverage(result, [parameter], 1);
+
+    expect(result.error.code).toBe(ErrorCode.Ok);
+    expect(result.warnings).toEqual([]);
+    expect(result.classCoverage?.totalClassTuples).toBe(1);
+    expect(result.classCoverage?.coveredClassTuples).toBe(1);
+  });
+
   it('annotates result with classCoverage when classes are defined', () => {
     const os = new Parameter('os', ['win', 'mac']);
     os.setEquivalenceClasses(['desktop', 'apple']);

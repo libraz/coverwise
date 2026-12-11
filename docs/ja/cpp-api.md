@@ -231,7 +231,7 @@ namespace coverwise::validator {
 }
 ```
 
-いずれかのパラメータが等価クラスを宣言しているかを調べ、宣言していればクラスカバレッジを計算して `result.class_coverage` に設定します。どのパラメータも宣言していない場合は optional が空のままとなり、結果は変わりません。クラスカバレッジの計算が失敗した場合は `result.class_coverage` が未設定のままとなり、`result.error` が OK であれば失敗内容で置き換えられ、失敗のテキストが `result.warnings` に追加されます。自分で組み立てた結果にクラスカバレッジを付与したいときに使います。同じ測定を単体の値として得たい場合は `ComputeClassCoverage` を使います。
+いずれかのパラメータが等価クラスを宣言しているかを調べ、宣言していればクラスカバレッジを計算して `result.class_coverage` に設定します。どのパラメータも宣言していない場合は optional が空のままとなり、結果は変わりません。クラスカバレッジの計算が失敗した場合は `result.class_coverage` が未設定のままとなり、`result.error` が OK であれば失敗内容で置き換えられ、失敗のテキストが `result.warnings` に追加されます。自分で組み立てた結果にクラスカバレッジを付与したいときに使います。同じ測定を単体の値として得たい場合は `ComputeClassCoverage` を使います。ただし `ComputeClassCoverage` は `tests` に `kMaxTests` の行数上限を適用し、`AnnotateClassCoverage` は適用しません。この上限は外から渡されるスイートに対するもので、結果が持つのはエンジン自身の出力だからです。
 
 ## 制約
 

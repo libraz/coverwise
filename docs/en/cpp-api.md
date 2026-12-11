@@ -231,7 +231,7 @@ namespace coverwise::validator {
 }
 ```
 
-It checks whether any parameter declares equivalence classes and, if one does, computes class coverage and sets `result.class_coverage`. When no parameter declares any, the optional is left empty and the result is unchanged. If the class-coverage computation fails, `result.class_coverage` stays unset, `result.error` takes the failure when it was OK, and the failure text is appended to `result.warnings`. Use it to attach class coverage to a result you assembled yourself; `ComputeClassCoverage` is the same measurement as a standalone value.
+It checks whether any parameter declares equivalence classes and, if one does, computes class coverage and sets `result.class_coverage`. When no parameter declares any, the optional is left empty and the result is unchanged. If the class-coverage computation fails, `result.class_coverage` stays unset, `result.error` takes the failure when it was OK, and the failure text is appended to `result.warnings`. Use it to attach class coverage to a result you assembled yourself; `ComputeClassCoverage` is the same measurement as a standalone value, except that it holds `tests` to the `kMaxTests` row limit and `AnnotateClassCoverage` does not: the limit bounds a suite handed in, and a result holds the engine's own output.
 
 ## Constraints
 

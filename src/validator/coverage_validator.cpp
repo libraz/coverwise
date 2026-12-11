@@ -571,12 +571,13 @@ ClassTupleFeasibility ClassTupleHasValidRepresentative(
   return any_exceeded ? ClassTupleFeasibility::kBudgetExceeded : ClassTupleFeasibility::kInfeasible;
 }
 
-}  // namespace
-
-ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& params,
+/// @brief Class coverage of a suite, with the input row limit optional.
+/// @param enforce_row_limit False only for a suite the engine generated itself.
+ClassCoverageReport MeasureClassCoverage(const std::vector<model::Parameter>& params,
                                          const std::vector<model::TestCase>& tests,
                                          uint32_t strength,
-                                         const std::vector<model::Constraint>& constraints) {
+                                         const std::vector<model::Constraint>& constraints,
+                                         bool enforce_row_limit) {
   ClassCoverageReport report;
   uint32_t n = static_cast<uint32_t>(params.size());
 
@@ -591,8 +592,10 @@ ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& pa
   report.error = model::ValidateParameters(params);
   if (!report.error.ok()) return report;
 
-  report.error = ValidateTestCount(tests.size());
-  if (!report.error.ok()) return report;
+  if (enforce_row_limit) {
+    report.error = ValidateTestCount(tests.size());
+    if (!report.error.ok()) return report;
+  }
 
   report.error = ValidateSatisfiableModel(params, constraints);
   if (!report.error.ok()) return report;
@@ -721,6 +724,15 @@ ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& pa
   return report;
 }
 
+}  // namespace
+
+ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& params,
+                                         const std::vector<model::TestCase>& tests,
+                                         uint32_t strength,
+                                         const std::vector<model::Constraint>& constraints) {
+  return MeasureClassCoverage(params, tests, strength, constraints, true);
+}
+
 void AnnotateClassCoverage(model::GenerateResult& result,
                            const std::vector<model::Parameter>& params, uint32_t strength,
                            const std::vector<model::Constraint>& constraints) {
@@ -735,7 +747,8 @@ void AnnotateClassCoverage(model::GenerateResult& result,
     return;
   }
 
-  auto class_report = ComputeClassCoverage(params, result.tests, strength, constraints);
+  // The row limit bounds a suite handed in, not one the engine produced.
+  auto class_report = MeasureClassCoverage(params, result.tests, strength, constraints, false);
   if (!class_report.error.ok()) {
     if (result.error.ok()) result.error = class_report.error;
     result.warnings.push_back(model::SurfaceError(class_report.error).text());

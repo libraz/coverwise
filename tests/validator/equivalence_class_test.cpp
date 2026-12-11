@@ -307,6 +307,24 @@ TEST(EquivalenceClassTest, StrengthOutsideParameterRangeIsAnEmptyUniverse) {
   EXPECT_TRUE(too_high.error.ok()) << too_high.error.message;
 }
 
+// The row limit bounds a suite a caller hands in; a generated suite is the
+// engine's own output and is measured whatever its length.
+TEST(EquivalenceClassTest, AnnotatesAResultLongerThanTheInputRowLimit) {
+  const std::vector<Parameter> params = {
+      MakeClassParam("p", {"0"}, {"only"}),
+  };
+  GenerateResult result;
+  result.tests.assign(coverwise::model::kMaxTests + 1, TestCase{{0}});
+
+  AnnotateClassCoverage(result, params, 1);
+
+  EXPECT_TRUE(result.error.ok()) << result.error.message;
+  EXPECT_TRUE(result.warnings.empty());
+  ASSERT_TRUE(result.class_coverage.has_value());
+  EXPECT_EQ(result.class_coverage->total_class_tuples, 1u);
+  EXPECT_EQ(result.class_coverage->covered_class_tuples, 1u);
+}
+
 TEST(EquivalenceClassTest, EnforcesTheDocumentedTestRowLimit) {
   const auto max_tests = coverwise::model::kMaxTests;
   const std::vector<Parameter> params = {
