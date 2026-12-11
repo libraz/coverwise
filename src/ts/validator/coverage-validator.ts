@@ -265,40 +265,52 @@ function validatePositiveTest(
   return '';
 }
 
-function preflightEnumeration(params: Parameter[], strength: number): ErrorInfo {
-  const n = params.length;
-  if (strength === 0 || strength > n) {
-    return okError();
-  }
+/** Wording of the errors a preflight walk reports. */
+interface PreflightText {
+  combinationsMessage: string;
+  combinationsDetailSuffix: string;
+  tuplesMessage: string;
+  tuplesDetailLabel: string;
+}
+
+/**
+ * Bounds the tuple enumeration before it starts.
+ *
+ * Walks every C(n, strength) combination of the n domains and rejects the model when
+ * the combination count, or the tuple total summed over the combinations, exceeds its limit.
+ *
+ * @param domainSizes Per-parameter domain size, one entry per parameter (n = length).
+ * @param strength Combination size, 1 <= strength <= n.
+ * @param text Wording of the errors returned.
+ */
+function preflightWalk(domainSizes: number[], strength: number, text: PreflightText): ErrorInfo {
+  const n = domainSizes.length;
   if (checkedBinomial(n, strength, MAX_COMBINATIONS) === null) {
     return {
       code: ErrorCode.TupleExplosion,
-      message: 'parameter combination metadata exceeds safety limit',
-      detail: `Combinations exceed limit: ${MAX_COMBINATIONS}. Reduce strength or parameter count.`,
+      message: text.combinationsMessage,
+      detail: `Combinations exceed limit: ${MAX_COMBINATIONS}${text.combinationsDetailSuffix}`,
     };
   }
 
+  const tuplesError: ErrorInfo = {
+    code: ErrorCode.TupleExplosion,
+    message: text.tuplesMessage,
+    detail: `${text.tuplesDetailLabel} exceed limit: ${MAX_TUPLES}`,
+  };
   const combo = Array.from({ length: strength }, (_, index) => index);
   let total = 0;
   for (;;) {
     let product = 1;
-    for (const pi of combo) {
-      product *= params[pi].size;
+    for (const index of combo) {
+      product *= domainSizes[index];
       if (!Number.isSafeInteger(product) || product > MAX_TUPLES) {
-        return {
-          code: ErrorCode.TupleExplosion,
-          message: 't-wise tuple count exceeds safety limit',
-          detail: `Total tuples exceed limit: ${MAX_TUPLES}`,
-        };
+        return tuplesError;
       }
     }
     total += product;
     if (!Number.isSafeInteger(total) || total > MAX_TUPLES) {
-      return {
-        code: ErrorCode.TupleExplosion,
-        message: 't-wise tuple count exceeds safety limit',
-        detail: `Total tuples exceed limit: ${MAX_TUPLES}`,
-      };
+      return tuplesError;
     }
 
     let pos = strength - 1;
@@ -314,6 +326,22 @@ function preflightEnumeration(params: Parameter[], strength: number): ErrorInfo 
     }
   }
   return okError();
+}
+
+function preflightEnumeration(params: Parameter[], strength: number): ErrorInfo {
+  if (strength === 0 || strength > params.length) {
+    return okError();
+  }
+  return preflightWalk(
+    params.map((param) => param.size),
+    strength,
+    {
+      combinationsMessage: 'parameter combination metadata exceeds safety limit',
+      combinationsDetailSuffix: '. Reduce strength or parameter count.',
+      tuplesMessage: 't-wise tuple count exceeds safety limit',
+      tuplesDetailLabel: 'Total tuples',
+    },
+  );
 }
 
 /**
@@ -604,50 +632,16 @@ function buildClassDomain(parameter: Parameter): ClassDomain {
 }
 
 function preflightClassEnumeration(domains: ClassDomain[], strength: number): ErrorInfo {
-  const n = domains.length;
-  if (checkedBinomial(n, strength, MAX_COMBINATIONS) === null) {
-    return {
-      code: ErrorCode.TupleExplosion,
-      message: 'class combination metadata exceeds safety limit',
-      detail: `Combinations exceed limit: ${MAX_COMBINATIONS}`,
-    };
-  }
-  const combo = Array.from({ length: strength }, (_, index) => index);
-  let total = 0;
-  for (;;) {
-    let product = 1;
-    for (const index of combo) {
-      product *= domains[index].names.length;
-      if (!Number.isSafeInteger(product) || product > MAX_TUPLES) {
-        return {
-          code: ErrorCode.TupleExplosion,
-          message: 'equivalence-class tuple count exceeds safety limit',
-          detail: `Total class tuples exceed limit: ${MAX_TUPLES}`,
-        };
-      }
-    }
-    total += product;
-    if (!Number.isSafeInteger(total) || total > MAX_TUPLES) {
-      return {
-        code: ErrorCode.TupleExplosion,
-        message: 'equivalence-class tuple count exceeds safety limit',
-        detail: `Total class tuples exceed limit: ${MAX_TUPLES}`,
-      };
-    }
-
-    let pos = strength - 1;
-    while (pos >= 0 && combo[pos] === n - strength + pos) {
-      --pos;
-    }
-    if (pos < 0) {
-      break;
-    }
-    ++combo[pos];
-    for (let index = pos + 1; index < strength; ++index) {
-      combo[index] = combo[index - 1] + 1;
-    }
-  }
-  return okError();
+  return preflightWalk(
+    domains.map((domain) => domain.names.length),
+    strength,
+    {
+      combinationsMessage: 'class combination metadata exceeds safety limit',
+      combinationsDetailSuffix: '',
+      tuplesMessage: 'equivalence-class tuple count exceeds safety limit',
+      tuplesDetailLabel: 'Total class tuples',
+    },
+  );
 }
 
 function classTupleHasValidRepresentative(

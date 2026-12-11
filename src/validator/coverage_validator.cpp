@@ -206,15 +206,30 @@ std::string ValidatePositiveTest(const model::TestCase& test,
   return {};
 }
 
-model::Error PreflightEnumeration(const std::vector<model::Parameter>& params, uint32_t strength) {
-  const uint32_t n = static_cast<uint32_t>(params.size());
-  if (strength == 0 || strength > n) return {};
+/// @brief Wording of the errors a preflight walk reports.
+struct PreflightText {
+  const char* combinations_message;
+  const char* combinations_detail_suffix;
+  const char* tuples_message;
+  const char* tuples_detail_label;
+};
+
+/// @brief Bounds the tuple enumeration before it starts.
+///
+/// Walks every C(n, strength) combination of the n domains and rejects the model when
+/// the combination count, or the tuple total summed over the combinations, exceeds its limit.
+///
+/// @param domain_sizes Per-parameter domain size, one entry per parameter (n = size()).
+/// @param strength Combination size, 1 <= strength <= n.
+/// @param text Wording of the errors returned.
+model::Error PreflightWalk(const std::vector<uint32_t>& domain_sizes, uint32_t strength,
+                           const PreflightText& text) {
+  const uint32_t n = static_cast<uint32_t>(domain_sizes.size());
   uint64_t combinations = 0;
   if (!util::CheckedBinomial(n, strength, util::BinomialLimit(kMaxCombinations), combinations)) {
-    return {model::Error::Code::kTupleExplosion,
-            "parameter combination metadata exceeds safety limit",
+    return {model::Error::Code::kTupleExplosion, text.combinations_message,
             "Combinations exceed limit: " + std::to_string(kMaxCombinations) +
-                ". Reduce strength or parameter count."};
+                text.combinations_detail_suffix};
   }
 
   std::vector<uint32_t> combo(strength);
@@ -222,17 +237,19 @@ model::Error PreflightEnumeration(const std::vector<model::Parameter>& params, u
   uint64_t total = 0;
   for (;;) {
     uint64_t product = 1;
-    for (uint32_t pi : combo) {
-      uint64_t radix = params[pi].size();
+    for (uint32_t index : combo) {
+      uint64_t radix = domain_sizes[index];
       if (radix != 0 && product > kMaxTuples / radix) {
-        return {model::Error::Code::kTupleExplosion, "t-wise tuple count exceeds safety limit",
-                "Total tuples exceed limit: " + std::to_string(kMaxTuples)};
+        return {
+            model::Error::Code::kTupleExplosion, text.tuples_message,
+            std::string(text.tuples_detail_label) + " exceed limit: " + std::to_string(kMaxTuples)};
       }
       product *= radix;
     }
     if (total > kMaxTuples - product) {
-      return {model::Error::Code::kTupleExplosion, "t-wise tuple count exceeds safety limit",
-              "Total tuples exceed limit: " + std::to_string(kMaxTuples)};
+      return {
+          model::Error::Code::kTupleExplosion, text.tuples_message,
+          std::string(text.tuples_detail_label) + " exceed limit: " + std::to_string(kMaxTuples)};
     }
     total += product;
 
@@ -245,6 +262,18 @@ model::Error PreflightEnumeration(const std::vector<model::Parameter>& params, u
     }
   }
   return {};
+}
+
+model::Error PreflightEnumeration(const std::vector<model::Parameter>& params, uint32_t strength) {
+  const uint32_t n = static_cast<uint32_t>(params.size());
+  if (strength == 0 || strength > n) return {};
+  std::vector<uint32_t> sizes;
+  sizes.reserve(n);
+  for (const auto& param : params) sizes.push_back(static_cast<uint32_t>(param.size()));
+  return PreflightWalk(sizes, strength,
+                       {"parameter combination metadata exceeds safety limit",
+                        ". Reduce strength or parameter count.",
+                        "t-wise tuple count exceeds safety limit", "Total tuples"});
 }
 
 }  // namespace
@@ -471,43 +500,13 @@ ClassDomain BuildClassDomain(const model::Parameter& parameter) {
 }
 
 model::Error PreflightClassEnumeration(const std::vector<ClassDomain>& domains, uint32_t strength) {
-  uint32_t n = static_cast<uint32_t>(domains.size());
-  uint64_t combinations = 0;
-  if (!util::CheckedBinomial(n, strength, util::BinomialLimit(kMaxCombinations), combinations)) {
-    return {model::Error::Code::kTupleExplosion, "class combination metadata exceeds safety limit",
-            "Combinations exceed limit: " + std::to_string(kMaxCombinations)};
-  }
-
-  std::vector<uint32_t> combo(strength);
-  for (uint32_t i = 0; i < strength; ++i) combo[i] = i;
-  uint64_t total = 0;
-  for (;;) {
-    uint64_t product = 1;
-    for (uint32_t index : combo) {
-      uint64_t radix = domains[index].names.size();
-      if (radix != 0 && product > kMaxTuples / radix) {
-        return {model::Error::Code::kTupleExplosion,
-                "equivalence-class tuple count exceeds safety limit",
-                "Total class tuples exceed limit: " + std::to_string(kMaxTuples)};
-      }
-      product *= radix;
-    }
-    if (total > kMaxTuples - product) {
-      return {model::Error::Code::kTupleExplosion,
-              "equivalence-class tuple count exceeds safety limit",
-              "Total class tuples exceed limit: " + std::to_string(kMaxTuples)};
-    }
-    total += product;
-
-    int pos = static_cast<int>(strength) - 1;
-    while (pos >= 0 && combo[pos] == n - strength + static_cast<uint32_t>(pos)) --pos;
-    if (pos < 0) break;
-    ++combo[pos];
-    for (uint32_t i = static_cast<uint32_t>(pos) + 1; i < strength; ++i) {
-      combo[i] = combo[i - 1] + 1;
-    }
-  }
-  return {};
+  std::vector<uint32_t> sizes;
+  sizes.reserve(domains.size());
+  for (const auto& domain : domains) sizes.push_back(static_cast<uint32_t>(domain.names.size()));
+  return PreflightWalk(
+      sizes, strength,
+      {"class combination metadata exceeds safety limit", "",
+       "equivalence-class tuple count exceeds safety limit", "Total class tuples"});
 }
 
 ClassTupleFeasibility ClassTupleHasValidRepresentative(
