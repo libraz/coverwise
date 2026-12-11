@@ -56,6 +56,8 @@ bool ParseOptionalUint32(const JsonValue& object, const std::string& field, uint
                          uint32_t& output, std::string& error) {
   if (!object.HasKey(field)) return true;
   const auto& value = object[field];
+  // JSON null is the same as an absent field, as on the JS surface.
+  if (value.IsNull()) return true;
   if (!IsUint32(value, minimum)) {
     error = field + " must be an integer in [" + std::to_string(minimum) + ", 4294967295]";
     return false;

@@ -144,13 +144,13 @@ coverwise analyze --params <params.json> --tests <tests.json> [--strength <n>] [
 | `--strength` | Positive integer up to 4294967295. | The `strength` the `--params` object declares, otherwise `2` |
 | `--constraints` | Path, or standard input. A bare array of expressions, or an object with a `constraints` array. | The constraints the `--params` object declares |
 
-Any other argument is rejected with `unknown argument` and exit code `3`. A tuple is excluded from the coverage universe only when it has no completion to a full assignment of valid values satisfying all constraints, so a fully covered constrained suite reports 100% rather than treating a merely partial constraint evaluation as a violation.
+Any other argument is rejected with `unknown argument` and exit code `3`, and an option written without its value with `requires a value`. A tuple is excluded from the coverage universe only when it has no completion to a full assignment of valid values satisfying all constraints, so a fully covered constrained suite reports 100% rather than treating a merely partial constraint evaluation as a violation.
 
 `--tests` and `--existing` accept either a bare test array or the schema-v1 envelope emitted by `generate`, so `coverwise generate input.json > tests.json` can be passed to the downstream commands unchanged.
 
 **Where the strength comes from.** When `--params` is a model object rather than a bare parameter array, its `strength` field defines the coverage universe and is used for the measurement, so the same model can be piped through `generate` and then `analyze` without restating it. An explicit `--strength` wins over the model's, because it is an analysis knob chosen for the run rather than a property of the model. Neither present means pairwise.
 
-A model that declares `subModels` is rejected with exit code `3`. Sub-models give parts of a model their own strength, which a coverage report cannot express: it measures one universe at one strength. Analyze each group separately, naming its strength with `--strength`.
+A model that declares a non-empty `subModels` is rejected with exit code `3`. Sub-models give parts of a model their own strength, which a coverage report cannot express: it measures one universe at one strength. Analyze each group separately, naming its strength with `--strength`.
 
 **What `--constraints` does to the model's constraints.** An explicit `--constraints` file *replaces* the constraints declared in `--params`; the two are never merged, so the file always describes the complete constraint set the measurement uses. Any top-level document that is neither a bare array nor an object with a `constraints` array is rejected with exit code `3` — including the bare `null` that `jq '.constraints'` writes for a model that has none. Reading such a document as "no constraints" would measure an unconstrained universe and report a coverage shortfall with no error output to explain it.
 

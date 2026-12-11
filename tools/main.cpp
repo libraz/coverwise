@@ -12,6 +12,7 @@
 ///   2 = Insufficient coverage (coverage < 100% for any reason)
 ///   3 = Invalid input
 
+#include <algorithm>
 #include <csignal>
 #include <cstdio>
 #include <cstdlib>
@@ -271,21 +272,28 @@ ExitStatus RunAnalyze(int argc, char* argv[]) {
 
   for (int i = 2; i < argc; ++i) {
     std::string arg = argv[i];
-    if (arg == "--params" && i + 1 < argc) {
-      params_path = argv[++i];
-    } else if (arg == "--tests" && i + 1 < argc) {
-      tests_path = argv[++i];
-    } else if (arg == "--constraints" && i + 1 < argc) {
-      constraints_path = argv[++i];
-    } else if (arg == "--strength" && i + 1 < argc) {
+    if (arg == "--params" || arg == "--tests" || arg == "--constraints" || arg == "--strength") {
+      if (i + 1 >= argc) return InvalidInput("'" + arg + "' requires a value");
       std::string value = argv[++i];
-      char* end = nullptr;
-      long parsed = std::strtol(value.c_str(), &end, 10);
-      if (end == value.c_str() || *end != '\0' || parsed < 1 || parsed > UINT32_MAX) {
-        return InvalidInput("--strength must be a positive integer (>= 1)");
+      if (arg == "--params") {
+        params_path = value;
+      } else if (arg == "--tests") {
+        tests_path = value;
+      } else if (arg == "--constraints") {
+        constraints_path = value;
+      } else {
+        // Digits only: strtol would also accept leading whitespace and a sign.
+        const bool all_digits =
+            !value.empty() &&
+            std::all_of(value.begin(), value.end(), [](char c) { return c >= '0' && c <= '9'; });
+        char* end = nullptr;
+        long parsed = all_digits ? std::strtol(value.c_str(), &end, 10) : 0;
+        if (!all_digits || *end != '\0' || parsed < 1 || parsed > UINT32_MAX) {
+          return InvalidInput("--strength must be a positive integer (>= 1)");
+        }
+        strength = static_cast<uint32_t>(parsed);
+        strength_from_flag = true;
       }
-      strength = static_cast<uint32_t>(parsed);
-      strength_from_flag = true;
     } else {
       return InvalidInput("unknown argument '" + arg + "'");
     }
@@ -331,7 +339,11 @@ ExitStatus RunAnalyze(int argc, char* argv[]) {
     // Measuring such a model as if the sub-models were absent would report a
     // ratio for a universe the caller never described, so it is refused before
     // any report is written. Analyze one sub-model at a time with --strength.
-    if (!params_json["subModels"].IsNull()) {
+    const auto& sub_models = params_json["subModels"];
+    if (!sub_models.IsNull() && sub_models.type != JsonType::kArray) {
+      return InvalidInput("subModels must be a JSON array");
+    }
+    if (sub_models.type == JsonType::kArray && !sub_models.Items().empty()) {
       return InvalidInput(
           "analyze cannot measure a model with 'subModels'; analyze each group separately with"
           " --strength");
@@ -459,7 +471,8 @@ ExitStatus RunExtend(int argc, char* argv[]) {
 
   for (int i = 2; i < argc; ++i) {
     std::string arg = argv[i];
-    if (arg == "--existing" && i + 1 < argc) {
+    if (arg == "--existing") {
+      if (i + 1 >= argc) return InvalidInput("'--existing' requires a value");
       existing_path = argv[++i];
     } else if (input_path.empty() && (IsStdinPath(arg) || (!arg.empty() && arg[0] != '-'))) {
       input_path = arg;

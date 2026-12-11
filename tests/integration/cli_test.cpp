@@ -3073,3 +3073,95 @@ TEST(CliExtendTest, ExtendedSuiteIsCompleteByTheValidatorAndKeepsExistingRowsFir
         << "model " << i << ": " << recount.stdout_text;
   }
 }
+
+// A null top-level optional integer is the same as an absent one.
+TEST(CliGenerateTest, NullOptionalIntegersAreTreatedAsAbsent) {
+  const std::string path = TempPath("null_optionals.json");
+  WriteFile(
+      path,
+      R"({"parameters": [{"name": "a", "values": ["0", "1"]}, {"name": "b", "values": ["x", "y"]}],)"
+      R"( "strength": null, "seed": null, "maxTests": null})");
+  const auto result = RunCliCaptureStderr("generate " + path);
+  EXPECT_EQ(result.exit_code, 0) << result.stdout_text;
+}
+
+// analyze accepts a null strength in the model document as absent.
+TEST(CliAnalyzeTest, NullStrengthInModelIsTreatedAsAbsent) {
+  const std::string params_path = TempPath("null_strength_params.json");
+  const std::string tests_path = TempPath("null_strength_tests.json");
+  WriteFile(
+      params_path,
+      R"({"parameters": [{"name": "a", "values": ["0", "1"]}, {"name": "b", "values": ["x", "y"]}], "strength": null})");
+  WriteFile(
+      tests_path,
+      R"([{"a": "0", "b": "x"}, {"a": "0", "b": "y"}, {"a": "1", "b": "x"}, {"a": "1", "b": "y"}])");
+  const auto result =
+      RunCliCaptureStderr("analyze --params " + params_path + " --tests " + tests_path);
+  EXPECT_EQ(result.exit_code, 0) << result.stdout_text;
+}
+
+// --strength takes ASCII digits only: no leading whitespace and no sign.
+TEST(CliAnalyzeTest, StrengthFlagRejectsWhitespaceAndSign) {
+  const std::string params_path = TempPath("sparams.json");
+  const std::string tests_path = TempPath("stests.json");
+  WriteFile(params_path,
+            R"([{"name": "a", "values": ["0", "1"]}, {"name": "b", "values": ["0", "1"]}])");
+  WriteFile(tests_path, R"([{"a": "0", "b": "0"}, {"a": "1", "b": "1"}])");
+  const std::string base = "analyze --params " + params_path + " --tests " + tests_path;
+  for (const std::string bad : {"' 2'", "+2", "'2 '", "-2", "''"}) {
+    const auto result = RunCliCaptureStderr(base + " --strength " + bad);
+    EXPECT_EQ(result.exit_code, 3) << bad << ": " << result.stdout_text;
+    EXPECT_NE(result.stdout_text.find("--strength must be a positive integer"), std::string::npos)
+        << bad << ": " << result.stdout_text;
+  }
+}
+
+// A value-taking flag at the end of the arguments reports the missing value.
+TEST(CliAnalyzeTest, FlagWithoutValueReportsMissingValue) {
+  for (const std::string flag : {"--params", "--tests", "--constraints", "--strength"}) {
+    const auto result = RunCliCaptureStderr("analyze " + flag);
+    EXPECT_EQ(result.exit_code, 3) << flag << ": " << result.stdout_text;
+    EXPECT_NE(result.stdout_text.find("'" + flag + "' requires a value"), std::string::npos)
+        << flag << ": " << result.stdout_text;
+  }
+}
+
+TEST(CliExtendTest, FlagWithoutValueReportsMissingValue) {
+  const auto result = RunCliCaptureStderr("extend --existing");
+  EXPECT_EQ(result.exit_code, 3) << result.stdout_text;
+  EXPECT_NE(result.stdout_text.find("'--existing' requires a value"), std::string::npos)
+      << result.stdout_text;
+}
+
+// An empty subModels array means no sub-models, as it does for generate.
+TEST(CliAnalyzeTest, EmptySubModelsIsTreatedAsAbsent) {
+  const std::string params_path = TempPath("empty_sub_params.json");
+  const std::string tests_path = TempPath("empty_sub_tests.json");
+  WriteFile(
+      params_path,
+      R"({"parameters": [{"name": "a", "values": ["0", "1"]}, {"name": "b", "values": ["x", "y"]}], "subModels": []})");
+  WriteFile(
+      tests_path,
+      R"([{"a": "0", "b": "x"}, {"a": "0", "b": "y"}, {"a": "1", "b": "x"}, {"a": "1", "b": "y"}])");
+  const auto result =
+      RunCliCaptureStderr("analyze --params " + params_path + " --tests " + tests_path);
+  EXPECT_EQ(result.exit_code, 0) << result.stdout_text;
+}
+
+// A non-array subModels value is rejected with the same shape error generate reports.
+TEST(CliAnalyzeTest, NonArraySubModelsIsRejectedLikeGenerate) {
+  const std::string params_path = TempPath("bad_sub_params.json");
+  const std::string tests_path = TempPath("bad_sub_tests.json");
+  WriteFile(params_path,
+            R"({"parameters": [{"name": "a", "values": ["0", "1"]}], "subModels": 5})");
+  WriteFile(tests_path, R"([{"a": "0"}, {"a": "1"}])");
+  const auto analyzed =
+      RunCliCaptureStderr("analyze --params " + params_path + " --tests " + tests_path);
+  const auto generated = RunCliCaptureStderr("generate " + params_path);
+  EXPECT_EQ(analyzed.exit_code, 3) << analyzed.stdout_text;
+  EXPECT_EQ(generated.exit_code, 3) << generated.stdout_text;
+  EXPECT_NE(analyzed.stdout_text.find("subModels must be a JSON array"), std::string::npos)
+      << analyzed.stdout_text;
+  EXPECT_NE(generated.stdout_text.find("subModels must be a JSON array"), std::string::npos)
+      << generated.stdout_text;
+}
