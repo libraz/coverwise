@@ -61,6 +61,7 @@ import { CoverwiseError } from '../types.js';
 import {
   chargedRowText,
   createStringBudget,
+  declaredParameterNames,
   entryFrame,
   readingInput,
   type StringBudget,
@@ -168,7 +169,7 @@ export function analyzeCoverage(
     const budget = createStringBudget();
     const { s, params, internalTests } = readingInput(() => {
       validateParameters(parameters, budget);
-      validateTestArray(tests, 'tests', budget);
+      validateTestArray(tests, 'tests', budget, declaredParameterNames(parameters));
       validateConstraints(constraints, budget);
       const s = validateStrength(strength, pureScalarError);
       const params = toInternalParams(parameters);
@@ -228,7 +229,12 @@ export function extendTests(existing: TestCase[], input: ExtendInput): GenerateR
   return entryFrame(() => {
     const budget = createStringBudget();
     const { params, opts, internalExisting, strength } = readingInput(() => {
-      validateTestArray(existing, 'existing', budget);
+      validateTestArray(
+        existing,
+        'existing',
+        budget,
+        declaredParameterNames((input as { parameters?: unknown } | null)?.parameters),
+      );
       validateInput(input, budget);
       validateExtendMode(input.mode);
       const params = toInternalParams(input.parameters);

@@ -375,6 +375,7 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
   if (parameters.length > MAX_PARAMETERS) {
     invalid(`Invalid parameters: maximum is ${MAX_PARAMETERS}.`);
   }
+  const exactNames = new Set<string>();
   const foldedNames = new Set<string>();
   for (let pi = 0; pi < parameters.length; ++pi) {
     const parameter = parameters[pi];
@@ -389,6 +390,10 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
       chargedStringContext.parameterName(parameter.name),
       aggregate,
     );
+    if (exactNames.has(parameter.name)) {
+      invalid(`Duplicate parameter name '${parameter.name}'`);
+    }
+    exactNames.add(parameter.name);
     // The same fold the engines apply, so this module and they agree on which
     // two names are the same name.
     const foldedName = asciiToUpper(parameter.name);
@@ -466,6 +471,26 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
 }
 
 /**
+ * Collect the declared parameter names for {@link validateTestArray}.
+ *
+ * @returns The names, or `undefined` when `parameters` is not shaped well
+ *   enough to read them from — the caller's own check of it reports that.
+ */
+export function declaredParameterNames(parameters: unknown): ReadonlySet<string> | undefined {
+  if (!Array.isArray(parameters)) {
+    return undefined;
+  }
+  const names = new Set<string>();
+  for (const parameter of parameters) {
+    if (!isRecord(parameter) || typeof parameter.name !== 'string') {
+      return undefined;
+    }
+    names.add(parameter.name);
+  }
+  return names;
+}
+
+/**
  * Validate that a test-case array contains object rows with scalar values.
  *
  * A suite is the largest thing a caller submits, so a row's values are charged
@@ -480,8 +505,16 @@ export function validateParameters(parameters: unknown, aggregate?: StringBudget
  * @param aggregate - Budget shared with the other arguments of the same call.
  *   Omitted by a caller checking shape alone: a second budget is a second
  *   allowance, and one call has one.
+ * @param parameterNames - The declared parameter names. Only a cell under one of
+ *   them must be a scalar; a cell under any other key is skipped, as the engines
+ *   skip it. Omitted, every key is treated as declared.
  */
-export function validateTestArray(tests: unknown, field: string, aggregate?: StringBudget): void {
+export function validateTestArray(
+  tests: unknown,
+  field: string,
+  aggregate?: StringBudget,
+  parameterNames?: ReadonlySet<string>,
+): void {
   if (!Array.isArray(tests)) {
     invalid(`Invalid ${field}: must be an array.`);
   }
@@ -494,7 +527,7 @@ export function validateTestArray(tests: unknown, field: string, aggregate?: Str
       invalid(`Invalid ${field}[${i}]: must be an object.`);
     }
     for (const [name, value] of ownEntries(test)) {
-      if (!isParameterScalar(value)) {
+      if (!isParameterScalar(value) && (!parameterNames || parameterNames.has(name))) {
         invalid(`Invalid ${field}[${i}].${name}: expected string, number, or boolean.`);
       }
       // A key naming no parameter is skipped by the engine but still caller

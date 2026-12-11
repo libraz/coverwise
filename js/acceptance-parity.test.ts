@@ -1171,3 +1171,61 @@ describe('extend with drifted numeric existing rows', () => {
     }
   });
 });
+
+describe('an empty per-parameter weights map', () => {
+  const parameters: Parameter[] = [
+    { name: 'os', values: ['win', 'mac', 'linux'] },
+    { name: 'browser', values: ['chrome', 'firefox', 'safari'] },
+  ];
+
+  for (const { name, api } of surfaces) {
+    it(`${name} gives the suite it gives without weights`, () => {
+      const plain = api.generate({ parameters, seed: 7 });
+      const empty = api.generate({ parameters, seed: 7, weights: { os: {} } });
+      expect(empty.tests).toEqual(plain.tests);
+    });
+
+    it(`${name} accepts an empty map under an undeclared parameter`, () => {
+      expect(() => api.generate({ parameters, weights: { nosuch: {} } })).not.toThrow();
+    });
+  }
+});
+
+describe('a duplicate parameter name', () => {
+  const duplicated: Parameter[] = [
+    { name: 'a', values: ['x'] },
+    { name: 'a', values: ['y'] },
+  ];
+
+  for (const { name, api } of surfaces) {
+    it(`${name} reports an exact repeat as a duplicate`, () => {
+      const error = capture(() => api.generate({ parameters: duplicated }));
+      expect((error as Error).message).toContain("Duplicate parameter name 'a'");
+    });
+  }
+});
+
+describe('a recorded row with a non-scalar cell', () => {
+  const parameters: Parameter[] = [
+    { name: 'n', values: ['a', 'b'] },
+    { name: 'm', values: ['x', 'y'] },
+  ];
+  const annotated = [{ n: 'a', m: 'x', comment: null }] as unknown as TestCase[];
+  const broken = [{ n: null, m: 'x' }] as unknown as TestCase[];
+
+  for (const { name, api } of surfaces) {
+    it(`${name} skips the cell when its key names no parameter`, () => {
+      const plain = api.analyzeCoverage(parameters, [{ n: 'a', m: 'x' }], 2);
+      expect(api.analyzeCoverage(parameters, annotated, 2)).toEqual(plain);
+      expect(() => api.extendTests(annotated, { parameters })).not.toThrow();
+    });
+
+    it(`${name} rejects the cell when its key names a parameter`, () => {
+      const expected = 'expected string, number, or boolean.';
+      const analyzed = capture(() => api.analyzeCoverage(parameters, broken, 2));
+      expect((analyzed as Error).message).toBe(`Invalid tests[0].n: ${expected}`);
+      const extended = capture(() => api.extendTests(broken, { parameters }));
+      expect((extended as Error).message).toBe(`Invalid existing[0].n: ${expected}`);
+    });
+  }
+});

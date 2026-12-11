@@ -278,6 +278,10 @@ export function toInternalOptions(
       for (const valueName of ownKeys(paramWeights)) {
         inner[valueName] = paramWeights[valueName];
       }
+      // A parameter with no value written carries no entry, as on the other surfaces.
+      if (ownKeys(paramWeights).length === 0) {
+        continue;
+      }
       weights.entries[paramName] = inner;
     }
   }

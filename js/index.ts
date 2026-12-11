@@ -49,6 +49,7 @@ import type {
 import { CoverwiseError, errorCodeFromNumber } from './types.js';
 import {
   createStringBudget,
+  declaredParameterNames,
   entryFrame,
   readingInput,
   type StringBudget,
@@ -222,7 +223,7 @@ export function analyzeCoverage(
     const s = readingInput(() => {
       const budget = createStringBudget();
       validateParameters(parameters, budget);
-      validateTestArray(tests, 'tests', budget);
+      validateTestArray(tests, 'tests', budget, declaredParameterNames(parameters));
       validateConstraints(constraints, budget);
       return validateStrength(strength, wasmScalarError);
     });
@@ -252,7 +253,12 @@ export function extendTests(existing: TestCase[], input: ExtendInput): GenerateR
   return callEngine((engine) => {
     readingInput(() => {
       const budget = createStringBudget();
-      validateTestArray(existing, 'existing', budget);
+      validateTestArray(
+        existing,
+        'existing',
+        budget,
+        declaredParameterNames((input as { parameters?: unknown } | null)?.parameters),
+      );
       validateInput(input, budget);
       validateExtendMode(input.mode);
     });

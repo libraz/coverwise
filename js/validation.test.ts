@@ -193,3 +193,51 @@ function capture(fn: () => unknown): unknown {
   }
   throw new Error('expected function to throw');
 }
+
+describe('validateTestArray with declared parameter names', () => {
+  const names = new Set(['n']);
+
+  it('skips a non-scalar cell under a key naming no parameter', () => {
+    expect(() =>
+      validateTestArray([{ n: 'a', comment: null }], 'tests', undefined, names),
+    ).not.toThrow();
+  });
+
+  it('still rejects a non-scalar cell under a declared parameter', () => {
+    expect(() => validateTestArray([{ n: null }], 'tests', undefined, names)).toThrow(
+      'Invalid tests[0].n: expected string, number, or boolean.',
+    );
+  });
+
+  it('still rejects a malformed key that names no parameter', () => {
+    expect(() => validateTestArray([{ '\ud800': 'a' }], 'tests', undefined, names)).toThrow(
+      /unpaired surrogate/,
+    );
+  });
+
+  it('still charges a string under a key naming no parameter', () => {
+    const budget = createStringBudget();
+    validateTestArray([{ other: 'abc' }], 'tests', budget, names);
+    expect(budget.rows).toBe(3);
+  });
+});
+
+describe('validateParameters duplicate names', () => {
+  it('reports an exact duplicate as a duplicate, not as a case difference', () => {
+    expect(() =>
+      validateParameters([
+        { name: 'a', values: ['x'] },
+        { name: 'a', values: ['y'] },
+      ]),
+    ).toThrow("Duplicate parameter name 'a'");
+  });
+
+  it('reports names differing only by ASCII case as such', () => {
+    expect(() =>
+      validateParameters([
+        { name: 'a', values: ['x'] },
+        { name: 'A', values: ['y'] },
+      ]),
+    ).toThrow("Parameter names must not differ only by ASCII case: 'A'");
+  });
+});
