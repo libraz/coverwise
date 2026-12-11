@@ -249,6 +249,19 @@ describe('validateGenerateOptions acceptance limits', () => {
     { name: 'b', values: ['0', '1'] },
   ];
 
+  it('reports a duplicated parameter name before judging a boundary config by its later twin', () => {
+    const options = createGenerateOptions({
+      parameters: [
+        { name: 'x', values: ['1'] },
+        { name: 'x', values: ['2.5'] },
+      ],
+      boundaryConfigs: { x: createBoundaryConfig({ minValue: 0, maxValue: 5, step: 1 }) },
+    });
+    const error = validateGenerateOptions(options);
+    expect(error.code).toBe(ErrorCode.InvalidInput);
+    expect(error.message).toBe("Duplicate parameter name 'x'");
+  });
+
   // A boundary parameter may spell out only the values it wants marked invalid;
   // the range supplies the valid ones. Expansion runs before the model is
   // judged, so the parameter is well-formed rather than valueless.

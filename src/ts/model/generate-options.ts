@@ -290,7 +290,13 @@ function validateBoundaryConfigs(
   boundaryConfigs: Record<string, BoundaryConfig>,
   params: Parameter[],
 ): ErrorInfo {
-  const byName = new Map(params.map((param) => [param.name, param]));
+  // The first parameter of a duplicated name wins, as in the core's lookup.
+  const byName = new Map<string, Parameter>();
+  for (const param of params) {
+    if (!byName.has(param.name)) {
+      byName.set(param.name, param);
+    }
+  }
   // Walked in the core's own key order rather than the order the caller wrote
   // the object in, so a model with more than one malformed boundary config is
   // refused over the same parameter on every surface. The core holds these as
