@@ -2,7 +2,7 @@
   "name": "@libraz/coverwise",
   "version": "1.6.4",
   "type": "module",
-  "packageManager": "yarn@4.18.1",
+  "packageManager": "yarn@4.19.0",
   "description": "Combinatorial test coverage engine — analyze, generate, and extend t-wise test suites via WASM",
   "main": "dist/js/index.js",
   "types": "dist/js/index.d.ts",
@@ -78,13 +78,13 @@
     "node": ">=18.0.0"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.9",
-    "@types/node": "^22.20.7",
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^22.20.8",
     "@vitest/coverage-v8": "5.1.2",
-    "lint-staged": "^17.6.2",
+    "lint-staged": "^17.7.0",
     "simple-git-hooks": "^2.14.0",
     "typescript": "^6.0.3",
-    "vite": "^8.3.8",
+    "vite": "^8.4.2",
     "vitest": "^5.1.2"
   },
   "simple-git-hooks": {
