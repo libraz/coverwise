@@ -9,6 +9,57 @@ Generation is deterministic: the same model and seed produce the same suite.
 Entries below call out the releases where that output changed, so a pinned
 version can be upgraded knowingly.
 
+## [1.6.5] - 2026-12-11
+
+The surfaces answer the same input the same way in the places where they had
+drifted apart, and several inputs that were silently misread are now either
+read correctly or refused. **Suites differ from 1.6.4 in two cases: a model with
+a `LIKE` constraint over a value that contains `*`, and, on the pure TypeScript
+entry, a `weights` object with an empty map for a parameter.**
+
+### Changed
+
+- **C++ and TypeScript API:** `ComputeClassCoverage` returns the invalid-input
+  error `ValidateCoverage` returns for a strength of 0 or above the parameter
+  count, instead of reporting an empty universe as fully covered.
+- A count-limit rejection reads the same on every surface: `Parameter count N
+  exceeds maximum of 1024`, `Parameter 'p' has too many values (maximum 16384)`,
+  `Constraint count N exceeds maximum of 256`, and `Test count N`, `Seed test
+  count N` or `Existing test count N exceeds maximum of 100000` for a row array.
+  The command line and the JavaScript package each had their own wording.
+- CLI: an option given more than once is refused with `given more than once`
+  instead of keeping the last value, an option written without its value is
+  reported as `requires a value`, and `analyze --strength` accepts digits only.
+- The compiled WASM module refuses a string with an unpaired UTF-16 surrogate
+  when it is called directly, as the JavaScript package already did.
+- An `Unknown value` constraint error names the parameter as it was declared,
+  whichever operator the expression used.
+- Under `extend`, the warning for seeds dropped at `maxTests` counts the
+  existing rows and the seeds separately.
+
+### Fixed
+
+- `LIKE` treats `*` in the pattern as a wildcard when the value holds a `*` at
+  the same position, so `a*` matches the value `a*b`. In the C++ engine, values
+  that differ only in an encoded surrogate no longer match each other.
+- A value that starts with `+` can be written unquoted after a comparison
+  operator, inside an `IN` set and after `LIKE`, the way a value that starts
+  with `-` can.
+- Class coverage no longer reports 100% for a model in which a parameter's only
+  equivalence class sits on an invalid value, and a generated suite longer than
+  100,000 rows is no longer returned as invalid input when the model declares
+  classes.
+- CLI: a `null` `strength`, `seed` or `maxTests` in a model document means the
+  field is absent, as in the JavaScript API, and `analyze` accepts a model with
+  `"subModels": []`.
+- JavaScript: the pure TypeScript entry ignores an empty per-parameter map in
+  `weights`, as the WASM entry does. `analyzeCoverage` and `extendTests` accept
+  a row whose extra key holds a non-scalar such as `null`. An exact duplicate
+  parameter name is reported as `Duplicate parameter name` rather than as names
+  that differ only by ASCII case.
+- The pure TypeScript engine reports a duplicated parameter name ahead of a
+  boundary configuration error for it, as the C++ engine does.
+
 ## [1.6.4] - 2026-11-26
 
 Generated suites are identical to 1.6.3 for every model and seed.
@@ -416,6 +467,7 @@ First release.
   mirroring the C++ architecture.
 - Bilingual documentation and the publish workflow.
 
+[1.6.5]: https://github.com/libraz/coverwise/releases/tag/v1.6.5
 [1.6.4]: https://github.com/libraz/coverwise/releases/tag/v1.6.4
 [1.6.3]: https://github.com/libraz/coverwise/releases/tag/v1.6.3
 [1.6.2]: https://github.com/libraz/coverwise/releases/tag/v1.6.2
