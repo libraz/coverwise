@@ -269,7 +269,7 @@ interface NegativeCoverage {
 
 `uncovered` は診断用のリストであって、網羅的な一覧ではありません。一定件数を超えるとそれ以上は伸びず、残りは件数として数えられます。`uncoveredCount` が本当の総数、`omittedUncovered` がリストから漏れた数で、`uncovered.length + omittedUncovered === uncoveredCount` は常に成り立ちます。この上限はレポートの構築コストを抑えるためのチューニング値であって、coverwise が受理する入力の一部ではありません。そのため数値としてはここに載せていません。`omittedUncovered > 0` を「まだある」と読み、`uncovered.length` を「ちょうどこれだけある」と読まないでください。
 
-カバレッジ 100% に届かなかったスイートは、スローではなく返り値で伝わります。合図は `coverage < 1` で、理由は `warnings` が文章で述べます。上限が実行を縛った場合は `Generation stopped at maxTests (…) before reaching 100% coverage`、そうでない場合は `Generation stopped before reaching 100% coverage`、シードテストだけで上限を超えた場合は `Seed test count (…) exceeds maxTests (…); some seeds were dropped` です。
+カバレッジ 100% に届かなかったスイートは、スローではなく返り値で伝わります。合図は `coverage < 1` で、理由は `warnings` が文章で述べます。上限が実行を縛った場合は `Generation stopped at maxTests (…) before reaching 100% coverage`、そうでない場合は `Generation stopped before reaching 100% coverage`、シードテストだけで上限を超えた場合は `Seed test count (…) exceeds maxTests (…); some seeds were dropped` です。`extendTests` では最後の警告が両方の配列を数え、`Existing and seed test count (… existing + … seed) exceeds maxTests (…); some seeds were dropped` になります。
 
 ## `analyzeCoverage(parameters, tests, strength?, constraints?)`
 

@@ -588,9 +588,17 @@ function generateImpl(input: EngineInput): GenerateResult {
   }
 
   if (droppedForMaxTests) {
-    result.warnings.push(
-      `Seed test count (${seedRows.length}) exceeds maxTests (${options.maxTests}); some seeds were dropped`,
-    );
+    const preservedCount = seedRows.filter((r) => r.preserved).length;
+    if (preservedCount === 0) {
+      result.warnings.push(
+        `Seed test count (${seedRows.length}) exceeds maxTests (${options.maxTests}); some seeds were dropped`,
+      );
+    } else {
+      // The caller wrote two arrays, so the warning names the pair and both counts.
+      result.warnings.push(
+        `Existing and seed test count (${preservedCount} existing + ${seedRows.length - preservedCount} seed) exceeds maxTests (${options.maxTests}); some seeds were dropped`,
+      );
+    }
   }
 
   // Scratch borrowed by the construction and completion loops below.

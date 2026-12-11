@@ -269,7 +269,7 @@ interface NegativeCoverage {
 
 `uncovered` is a diagnostic list, not an inventory. Past a fixed number of entries it stops growing and the rest are counted instead: `uncoveredCount` is the true total and `omittedUncovered` is what the list left out, so `uncovered.length + omittedUncovered === uncoveredCount` always holds. The cap is a tuning value that bounds what a report costs to build, not part of what coverwise accepts, so it is deliberately not published as a number here — read `omittedUncovered > 0` as "there are more", never `uncovered.length` as "there are exactly this many".
 
-A suite that did not reach full coverage returns rather than throwing. `coverage < 1` is the signal, and `warnings` says why in prose — `Generation stopped at maxTests (…) before reaching 100% coverage` when the cap bound the run, `Generation stopped before reaching 100% coverage` otherwise, and `Seed test count (…) exceeds maxTests (…); some seeds were dropped` when the seeds alone overran the cap.
+A suite that did not reach full coverage returns rather than throwing. `coverage < 1` is the signal, and `warnings` says why in prose — `Generation stopped at maxTests (…) before reaching 100% coverage` when the cap bound the run, `Generation stopped before reaching 100% coverage` otherwise, and `Seed test count (…) exceeds maxTests (…); some seeds were dropped` when the seeds alone overran the cap. Under `extendTests` the last one counts both arrays: `Existing and seed test count (… existing + … seed) exceeds maxTests (…); some seeds were dropped`.
 
 ## `analyzeCoverage(parameters, tests, strength?, constraints?)`
 

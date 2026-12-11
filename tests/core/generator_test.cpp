@@ -973,6 +973,24 @@ TEST(GeneratorExtendTest, ExtendPartialImprovesCoverage) {
   EXPECT_TRUE(found) << "Existing test {0,0,0} should be preserved";
 }
 
+TEST(GeneratorExtendTest, MaxTestsWarningNamesExistingAndSeedCountsSeparately) {
+  GenerateOptions opts;
+  opts.parameters = {
+      {"a", {"0", "1"}, {}},
+      {"b", {"0", "1"}, {}},
+  };
+  opts.max_tests = 4;
+  opts.seeds = {TestCase{{0, 1}}, TestCase{{1, 0}}};
+  std::vector<TestCase> existing = {TestCase{{0, 0}}, TestCase{{1, 1}}, TestCase{{0, 0}}};
+
+  auto result = Extend(existing, opts, ExtendMode::kStrict);
+
+  EXPECT_NE(std::find(result.warnings.begin(), result.warnings.end(),
+                      "Existing and seed test count (3 existing + 2 seed) exceeds maxTests (4); "
+                      "some seeds were dropped"),
+            result.warnings.end());
+}
+
 TEST(GeneratorExtendTest, StrictPreservesInvalidExistingPrefixAndExcludesItFromCoverage) {
   GenerateOptions opts;
   opts.parameters = {

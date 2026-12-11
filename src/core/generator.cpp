@@ -478,9 +478,19 @@ model::GenerateResult GenerateImpl(const EngineInput& input) {
     result.tests.push_back(row.test);
   }
   if (dropped_for_max_tests) {
-    result.warnings.push_back("Seed test count (" + std::to_string(seed_rows.size()) +
-                              ") exceeds maxTests (" + std::to_string(opts.max_tests) +
-                              "); some seeds were dropped");
+    const size_t preserved_count = static_cast<size_t>(std::count_if(
+        seed_rows.begin(), seed_rows.end(), [](const auto& r) { return r.preserved; }));
+    if (preserved_count == 0) {
+      result.warnings.push_back("Seed test count (" + std::to_string(seed_rows.size()) +
+                                ") exceeds maxTests (" + std::to_string(opts.max_tests) +
+                                "); some seeds were dropped");
+    } else {
+      // The caller wrote two arrays, so the warning names the pair and both counts.
+      result.warnings.push_back(
+          "Existing and seed test count (" + std::to_string(preserved_count) + " existing + " +
+          std::to_string(seed_rows.size() - preserved_count) + " seed) exceeds maxTests (" +
+          std::to_string(opts.max_tests) + "); some seeds were dropped");
+    }
   }
 
   // Scratch borrowed by the construction and completion loops below.

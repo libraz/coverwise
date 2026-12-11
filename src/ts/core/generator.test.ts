@@ -1163,6 +1163,24 @@ describe('extend', () => {
     expect(result.tests.slice(0, 2)).toEqual([{ values: [0, 0] }, { values: [1, 1] }]);
   });
 
+  it('names existing and seed counts separately when preserved rows overrun maxTests', () => {
+    const opts = createGenerateOptions({
+      parameters: [
+        { name: 'a', values: ['0', '1'] },
+        { name: 'b', values: ['0', '1'] },
+      ],
+      maxTests: 4,
+      seeds: [{ values: [0, 1] }, { values: [1, 0] }],
+    });
+    const existing = [{ values: [0, 0] }, { values: [1, 1] }, { values: [0, 0] }];
+
+    const result = extend(existing, opts);
+
+    expect(result.warnings).toContain(
+      'Existing and seed test count (3 existing + 2 seed) exceeds maxTests (4); some seeds were dropped',
+    );
+  });
+
   it('rejects maxTests below the existing row count', () => {
     const opts = createGenerateOptions({
       parameters: [
