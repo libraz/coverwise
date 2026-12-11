@@ -269,11 +269,17 @@ ExitStatus RunAnalyze(int argc, char* argv[]) {
   std::string constraints_path;
   uint32_t strength = 2;
   bool strength_from_flag = false;
+  std::vector<std::string> seen_flags;
 
   for (int i = 2; i < argc; ++i) {
     std::string arg = argv[i];
     if (arg == "--params" || arg == "--tests" || arg == "--constraints" || arg == "--strength") {
       if (i + 1 >= argc) return InvalidInput("'" + arg + "' requires a value");
+      // A repeated option is refused instead of silently keeping the last value.
+      if (std::find(seen_flags.begin(), seen_flags.end(), arg) != seen_flags.end()) {
+        return InvalidInput("'" + arg + "' given more than once");
+      }
+      seen_flags.push_back(arg);
       std::string value = argv[++i];
       if (arg == "--params") {
         params_path = value;
@@ -468,11 +474,15 @@ ExitStatus RunExtend(int argc, char* argv[]) {
   // Parse --existing flag and input file.
   std::string existing_path;
   std::string input_path;
+  bool existing_seen = false;
 
   for (int i = 2; i < argc; ++i) {
     std::string arg = argv[i];
     if (arg == "--existing") {
       if (i + 1 >= argc) return InvalidInput("'--existing' requires a value");
+      // A repeated option is refused instead of silently keeping the last value.
+      if (existing_seen) return InvalidInput("'--existing' given more than once");
+      existing_seen = true;
       existing_path = argv[++i];
     } else if (input_path.empty() && (IsStdinPath(arg) || (!arg.empty() && arg[0] != '-'))) {
       input_path = arg;

@@ -3133,6 +3133,25 @@ TEST(CliExtendTest, FlagWithoutValueReportsMissingValue) {
       << result.stdout_text;
 }
 
+// A value-taking flag given twice is invalid input rather than last-one-wins.
+TEST(CliAnalyzeTest, RepeatedFlagReportsGivenMoreThanOnce) {
+  for (const std::string flag : {"--params", "--tests", "--constraints", "--strength"}) {
+    const std::string value = flag == "--strength" ? "2" : "a.json";
+    const auto result =
+        RunCliCaptureStderr("analyze " + flag + " " + value + " " + flag + " " + value);
+    EXPECT_EQ(result.exit_code, 3) << flag << ": " << result.stdout_text;
+    EXPECT_NE(result.stdout_text.find("'" + flag + "' given more than once"), std::string::npos)
+        << flag << ": " << result.stdout_text;
+  }
+}
+
+TEST(CliExtendTest, RepeatedExistingReportsGivenMoreThanOnce) {
+  const auto result = RunCliCaptureStderr("extend --existing a.json --existing b.json model.json");
+  EXPECT_EQ(result.exit_code, 3) << result.stdout_text;
+  EXPECT_NE(result.stdout_text.find("'--existing' given more than once"), std::string::npos)
+      << result.stdout_text;
+}
+
 // An empty subModels array means no sub-models, as it does for generate.
 TEST(CliAnalyzeTest, EmptySubModelsIsTreatedAsAbsent) {
   const std::string params_path = TempPath("empty_sub_params.json");

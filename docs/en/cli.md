@@ -144,7 +144,7 @@ coverwise analyze --params <params.json> --tests <tests.json> [--strength <n>] [
 | `--strength` | Positive integer up to 4294967295. | The `strength` the `--params` object declares, otherwise `2` |
 | `--constraints` | Path, or standard input. A bare array of expressions, or an object with a `constraints` array. | The constraints the `--params` object declares |
 
-Any other argument is rejected with `unknown argument` and exit code `3`, and an option written without its value with `requires a value`. A tuple is excluded from the coverage universe only when it has no completion to a full assignment of valid values satisfying all constraints, so a fully covered constrained suite reports 100% rather than treating a merely partial constraint evaluation as a violation.
+Any other argument is rejected with `unknown argument` and exit code `3`, an option written without its value with `requires a value`, and an option given more than once with `given more than once`. A tuple is excluded from the coverage universe only when it has no completion to a full assignment of valid values satisfying all constraints, so a fully covered constrained suite reports 100% rather than treating a merely partial constraint evaluation as a violation.
 
 `--tests` and `--existing` accept either a bare test array or the schema-v1 envelope emitted by `generate`, so `coverwise generate input.json > tests.json` can be passed to the downstream commands unchanged.
 
