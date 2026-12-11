@@ -799,10 +799,16 @@ export function computeClassCoverage(
   const classParams: number[] = [];
   const classDomains: ClassDomain[] = [];
   for (let i = 0; i < n; ++i) {
-    if (params[i].hasEquivalenceClasses) {
-      classParams.push(i);
-      classDomains.push(buildClassDomain(params[i]));
+    if (!params[i].hasEquivalenceClasses) {
+      continue;
     }
+    // A class only on invalid values leaves an empty domain, so the parameter is skipped.
+    const domain = buildClassDomain(params[i]);
+    if (domain.names.length === 0) {
+      continue;
+    }
+    classParams.push(i);
+    classDomains.push(domain);
   }
 
   if (classParams.length === 0) {

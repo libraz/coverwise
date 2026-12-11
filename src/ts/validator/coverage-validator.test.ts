@@ -327,6 +327,21 @@ describe('validateCoverage with invalid value indices', () => {
 });
 
 describe('computeClassCoverage', () => {
+  it('does not treat a parameter whose only class is on an invalid value as a class parameter', () => {
+    // B has no class domain, so the universe is A's two classes at strength 1.
+    const a = new Parameter('A', ['a1', 'a2']);
+    a.setEquivalenceClasses(['x', 'y']);
+    const b = new Parameter('B', ['b1', 'b2'], [false, true]);
+    b.setEquivalenceClasses(['', 'bad']);
+
+    const report = computeClassCoverage([a, b], [{ values: [0, 0] }], 2);
+
+    expect(report.error.code).toBe(ErrorCode.Ok);
+    expect(report.totalClassTuples).toBe(2);
+    expect(report.coveredClassTuples).toBe(1);
+    expect(report.coverageRatio).toBe(0.5);
+  });
+
   it('applies the row limit before class metadata or row traversal', () => {
     const parameter = new Parameter('p', ['0']);
     parameter.setEquivalenceClasses(['only']);

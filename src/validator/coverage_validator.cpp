@@ -602,10 +602,12 @@ ClassCoverageReport ComputeClassCoverage(const std::vector<model::Parameter>& pa
   std::vector<uint32_t> class_params;
   std::vector<ClassDomain> class_domains;
   for (uint32_t i = 0; i < n; ++i) {
-    if (params[i].has_equivalence_classes()) {
-      class_params.push_back(i);
-      class_domains.push_back(BuildClassDomain(params[i]));
-    }
+    if (!params[i].has_equivalence_classes()) continue;
+    // A class only on invalid values leaves an empty domain, so the parameter is skipped.
+    ClassDomain domain = BuildClassDomain(params[i]);
+    if (domain.names.empty()) continue;
+    class_params.push_back(i);
+    class_domains.push_back(std::move(domain));
   }
 
   if (class_params.empty()) {

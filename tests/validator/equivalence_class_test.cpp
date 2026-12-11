@@ -607,6 +607,25 @@ TEST(EquivalenceClassTest, InvalidValueExcludesUnsatisfiableClassTuple) {
   EXPECT_DOUBLE_EQ(report.coverage_ratio, 1.0);
 }
 
+TEST(EquivalenceClassTest, ParameterWhoseOnlyClassIsOnAnInvalidValueIsNotAClassParameter) {
+  // B's only class sits on an invalid value, so B has no class domain and must
+  // not raise the class count: the universe is A's two classes at strength 1.
+  Parameter a("A", {"a1", "a2"});
+  a.set_equivalence_classes({"x", "y"});
+  Parameter b("B", {"b1", "b2"}, {false, true});
+  b.set_equivalence_classes({"", "bad"});
+  std::vector<Parameter> params = {a, b};
+
+  std::vector<TestCase> tests = {TestCase{{0, 0}}};
+
+  auto report = ComputeClassCoverage(params, tests, 2);
+
+  EXPECT_TRUE(report.error.ok());
+  EXPECT_EQ(report.total_class_tuples, 2u);
+  EXPECT_EQ(report.covered_class_tuples, 1u);
+  EXPECT_DOUBLE_EQ(report.coverage_ratio, 0.5);
+}
+
 TEST(EquivalenceClassTest, MultipleValuesInSameClass) {
   // Both "25" and "35" are "adult" — a test with either should cover the adult class.
   std::vector<Parameter> params = {
