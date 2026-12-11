@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "model/boundary.h"
+#include "model/boundary_values.h"
 #include "model/limits.h"
 #include "util/string_util.h"
 
@@ -150,18 +151,7 @@ Error ValidateBoundaryConfigs(const GenerateOptions& options) {
         config.min_value > config.max_value) {
       return Invalid("Boundary range must be finite and ordered for parameter " + param_name);
     }
-    const double boundary_values[] = {
-        config.type == BoundaryConfig::Type::kInteger ? config.min_value - 1.0
-                                                      : config.min_value - config.step,
-        config.min_value,
-        config.type == BoundaryConfig::Type::kInteger ? config.min_value + 1.0
-                                                      : config.min_value + config.step,
-        config.type == BoundaryConfig::Type::kInteger ? config.max_value - 1.0
-                                                      : config.max_value - config.step,
-        config.max_value,
-        config.type == BoundaryConfig::Type::kInteger ? config.max_value + 1.0
-                                                      : config.max_value + config.step,
-    };
+    const auto boundary_values = ComputeBoundaryValues(config);
     for (double value : boundary_values) {
       if (!std::isfinite(value)) {
         return Invalid("Boundary expansion must produce finite values for parameter " + param_name);

@@ -2,7 +2,7 @@
 
 import { compareUtf8, isNumeric } from '../util/string_util.js';
 import type { BoundaryConfig } from './boundary.js';
-import { BoundaryType, expandBoundaryValues } from './boundary.js';
+import { BoundaryType, computeBoundaryValues, expandBoundaryValues } from './boundary.js';
 import {
   BOUNDARY_METADATA_FIELDS,
   boundaryAcceptanceError,
@@ -322,24 +322,7 @@ function validateBoundaryConfigs(
     ) {
       return invalid(boundaryAcceptanceError.range(paramName));
     }
-    const boundaryValues =
-      config.type === BoundaryType.Integer
-        ? [
-            config.minValue - INTEGER_BOUNDARY_STEP,
-            config.minValue,
-            config.minValue + INTEGER_BOUNDARY_STEP,
-            config.maxValue - INTEGER_BOUNDARY_STEP,
-            config.maxValue,
-            config.maxValue + INTEGER_BOUNDARY_STEP,
-          ]
-        : [
-            config.minValue - config.step,
-            config.minValue,
-            config.minValue + config.step,
-            config.maxValue - config.step,
-            config.maxValue,
-            config.maxValue + config.step,
-          ];
+    const boundaryValues = computeBoundaryValues(config);
     if (boundaryValues.some((value) => !Number.isFinite(value))) {
       return invalid(boundaryAcceptanceError.expansion(paramName));
     }

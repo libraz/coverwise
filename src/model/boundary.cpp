@@ -3,6 +3,7 @@
 #include "model/boundary.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -11,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "model/boundary_values.h"
 #include "util/string_util.h"
 
 namespace coverwise {
@@ -81,18 +83,8 @@ Parameter ExpandBoundaryValues(const Parameter& param, const BoundaryConfig& con
   if (error != nullptr) *error = {};
 
   // Generate boundary values.
-  std::vector<double> boundary_nums;
-  if (config.type == BoundaryConfig::Type::kInteger) {
-    double step = 1.0;
-    boundary_nums = {
-        config.min_value - step, config.min_value, config.min_value + step,
-        config.max_value - step, config.max_value, config.max_value + step,
-    };
-  } else {
-    boundary_nums = {
-        config.min_value - config.step, config.min_value, config.min_value + config.step,
-        config.max_value - config.step, config.max_value, config.max_value + config.step,
-    };
+  std::array<double, 6> boundary_nums = ComputeBoundaryValues(config);
+  if (config.type != BoundaryConfig::Type::kInteger) {
     // Snap to the precision the caller wrote, so 0.3 - 0.1 is 0.2 rather than 0.19999999999999998.
     const int places = std::max({DecimalPlaces(config.min_value), DecimalPlaces(config.max_value),
                                  DecimalPlaces(config.step)});

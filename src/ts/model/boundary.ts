@@ -69,6 +69,27 @@ function snapToDecimals(value: number, places: number): number {
 }
 
 /**
+ * The six values around the range ends, before any decimal snapping.
+ *
+ * Order: min-step, min, min+step, max-step, max, max+step. Integer type steps
+ * by one; float type uses `config.step`. Entries may be non-finite.
+ *
+ * @param config The boundary configuration specifying the range.
+ * @returns The six boundary values.
+ */
+export function computeBoundaryValues(config: BoundaryConfig): number[] {
+  const step = config.type === BoundaryType.Integer ? INTEGER_BOUNDARY_STEP : config.step;
+  return [
+    config.minValue - step,
+    config.minValue,
+    config.minValue + step,
+    config.maxValue - step,
+    config.maxValue,
+    config.maxValue + step,
+  ];
+}
+
+/**
  * Expand a parameter's values to include boundary values.
  *
  * For integer type, adds: min-1, min, min+1, max-1, max, max+1.
@@ -83,26 +104,8 @@ function snapToDecimals(value: number, places: number): number {
  */
 export function expandBoundaryValues(param: Parameter, config: BoundaryConfig): Parameter {
   // Generate boundary values.
-  let boundaryNums: number[];
-  if (config.type === BoundaryType.Integer) {
-    const step = INTEGER_BOUNDARY_STEP;
-    boundaryNums = [
-      config.minValue - step,
-      config.minValue,
-      config.minValue + step,
-      config.maxValue - step,
-      config.maxValue,
-      config.maxValue + step,
-    ];
-  } else {
-    boundaryNums = [
-      config.minValue - config.step,
-      config.minValue,
-      config.minValue + config.step,
-      config.maxValue - config.step,
-      config.maxValue,
-      config.maxValue + config.step,
-    ];
+  let boundaryNums = computeBoundaryValues(config);
+  if (config.type !== BoundaryType.Integer) {
     // Snap to the precision the caller wrote, so 0.3 - 0.1 is 0.2 rather than 0.19999999999999998.
     const places = Math.max(
       decimalPlaces(config.minValue),
