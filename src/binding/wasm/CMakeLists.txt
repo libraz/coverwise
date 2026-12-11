@@ -15,6 +15,9 @@ if(COVERWISE_BUILD_WASM)
   # is not caught by the try/catch in bindings.cpp and instead traps, aborting
   # the module and poisoning the singleton. -fexceptions lets the boundary
   # catch handlers convert malformed input into a structured error object.
+  # coverwise_lib stays without -fexceptions: enabling it measured +12% on the
+  # .wasm and about +10% on constrained generation. Its frames therefore do not
+  # unwind, which matters only after an allocation failure.
   target_compile_options(coverwise_wasm PRIVATE "-fexceptions")
   target_link_options(coverwise_wasm PRIVATE
     "SHELL:-s MODULARIZE=1"
