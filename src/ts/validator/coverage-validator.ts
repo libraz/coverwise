@@ -44,6 +44,14 @@ interface SearchBudget {
   exceeded: boolean;
 }
 
+function strengthOutOfRange(strength: number, parameterCount: number): ErrorInfo {
+  return {
+    code: ErrorCode.InvalidInput,
+    message: 'Strength must be between 1 and parameter count',
+    detail: `strength=${strength}, parameters=${parameterCount}`,
+  };
+}
+
 function validateTestCount(testCount: number): ErrorInfo {
   return testCount > MAX_TESTS
     ? {
@@ -377,11 +385,7 @@ export function validateCoverage(
   // vacuous 100% coverage here would make the oracle green-light an
   // unanswerable query.
   if (strength === 0 || strength > n) {
-    report.error = {
-      code: ErrorCode.InvalidInput,
-      message: 'Strength must be between 1 and parameter count',
-      detail: `strength=${strength}, parameters=${n}`,
-    };
+    report.error = strengthOutOfRange(strength, n);
     return report;
   }
 
@@ -734,12 +738,12 @@ function classTupleHasValidRepresentative(
  * constraints, so a fully valid-covering suite is not penalized with
  * classCoverageRatio < 1.0.
  * @param constraints Optional constraints threaded into class-tuple enumeration.
- * @returns Class coverage report. An empty class universe — strength outside
- *          [1, parameter count], no parameter carrying equivalence classes, or
- *          every class tuple excluded as infeasible — reports zero counts with
- *          coverageRatio 1.0 and an ok error, so a suite is never penalized for
- *          a universe with nothing to cover. coverageRatio is left at 0 only on
- *          an error exit (invalid parameters, more than MAX_TESTS rows,
+ * @returns Class coverage report. An empty class universe — no parameter
+ *          carrying equivalence classes, or every class tuple excluded as
+ *          infeasible — reports zero counts with coverageRatio 1.0 and an ok
+ *          error, so a suite is never penalized for a universe with nothing to
+ *          cover. coverageRatio is left at 0 only on an error exit (a strength
+ *          outside [1, parameter count], invalid parameters, more than MAX_TESTS rows,
  *          unsatisfiable constraints, an exceeded enumeration limit, or an
  *          exhausted feasibility budget),
  *          which is signalled by a non-ok error and where the counts are
@@ -776,11 +780,9 @@ function measureClassCoverage(
 
   const n = params.length;
 
-  // A universe with no class tuples to cover is vacuously fully covered (1.0),
-  // matching the totalClassTuples === 0 branch below and validateCoverage's
-  // empty-universe handling. Only a genuine enumeration error keeps ratio 0.
+  // The same refusal validateCoverage gives: such a strength forms no tuple.
   if (strength === 0 || strength > n) {
-    report.coverageRatio = 1.0;
+    report.error = strengthOutOfRange(strength, n);
     return report;
   }
 

@@ -42,6 +42,12 @@ struct SearchFrame {
 /// frames once can run any number of searches without touching the heap.
 using SearchStack = std::vector<SearchFrame>;
 
+model::Error StrengthOutOfRange(uint32_t strength, uint32_t parameter_count) {
+  return {
+      model::Error::Code::kInvalidInput, "Strength must be between 1 and parameter count",
+      "strength=" + std::to_string(strength) + ", parameters=" + std::to_string(parameter_count)};
+}
+
 model::Error ValidateTestCount(size_t test_count) {
   if (test_count <= model::kMaxTests) return {};
   return {model::Error::Code::kInvalidInput,
@@ -288,9 +294,7 @@ CoverageReport ValidateCoverage(const std::vector<model::Parameter>& params,
   // the same rule generate enforces (options_validation.cpp). Reporting vacuous
   // 100% coverage here would make the oracle green-light an unanswerable query.
   if (strength == 0 || strength > n) {
-    report.error = {model::Error::Code::kInvalidInput,
-                    "Strength must be between 1 and parameter count",
-                    "strength=" + std::to_string(strength) + ", parameters=" + std::to_string(n)};
+    report.error = StrengthOutOfRange(strength, n);
     return report;
   }
 
@@ -581,11 +585,9 @@ ClassCoverageReport MeasureClassCoverage(const std::vector<model::Parameter>& pa
   ClassCoverageReport report;
   uint32_t n = static_cast<uint32_t>(params.size());
 
-  // A universe with no class tuples to cover is vacuously fully covered (1.0),
-  // matching the total_class_tuples == 0 branch below and ValidateCoverage's
-  // empty-universe handling. Only a genuine enumeration error keeps ratio 0.0.
+  // The same refusal ValidateCoverage gives: such a strength forms no tuple.
   if (strength == 0 || strength > n) {
-    report.coverage_ratio = 1.0;
+    report.error = StrengthOutOfRange(strength, n);
     return report;
   }
 

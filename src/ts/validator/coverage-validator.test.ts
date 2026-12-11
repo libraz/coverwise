@@ -476,24 +476,15 @@ describe('computeClassCoverage', () => {
     expect(report.error.code).toBe(ErrorCode.Ok);
   });
 
-  it('strength 0: empty universe is vacuously complete', () => {
+  it.each([0, 2])('strength %i outside the parameter range is invalid input', (strength) => {
     const os = new Parameter('os', ['win', 'mac']);
     os.setEquivalenceClasses(['desktop', 'apple']);
-    const report = computeClassCoverage([os], [], 0);
+    const tests = [{ values: [0] }];
+    const report = computeClassCoverage([os], tests, strength);
+    expect(report.error.code).toBe(ErrorCode.InvalidInput);
+    expect(report.error).toEqual(validateCoverage([os], tests, strength).error);
     expect(report.totalClassTuples).toBe(0);
-    expect(report.coveredClassTuples).toBe(0);
-    expect(report.coverageRatio).toBe(1.0);
-    expect(report.error.code).toBe(ErrorCode.Ok);
-  });
-
-  it('strength above the parameter count: empty universe is vacuously complete', () => {
-    const os = new Parameter('os', ['win', 'mac']);
-    os.setEquivalenceClasses(['desktop', 'apple']);
-    const report = computeClassCoverage([os], [{ values: [0] }], 2);
-    expect(report.totalClassTuples).toBe(0);
-    expect(report.coveredClassTuples).toBe(0);
-    expect(report.coverageRatio).toBe(1.0);
-    expect(report.error.code).toBe(ErrorCode.Ok);
+    expect(report.coverageRatio).toBe(0);
   });
 });
 

@@ -286,25 +286,23 @@ TEST(EquivalenceClassTest, NoClasses) {
   EXPECT_TRUE(report.error.ok()) << report.error.message;
 }
 
-TEST(EquivalenceClassTest, StrengthOutsideParameterRangeIsAnEmptyUniverse) {
-  // The remaining empty-universe exit: a strength that cannot form a tuple. It
-  // reports the same {0, 0, 1.0, ok} shape as a model without classes.
+TEST(EquivalenceClassTest, StrengthOutsideParameterRangeIsInvalidInput) {
+  // A strength that cannot form a tuple is refused as ValidateCoverage refuses
+  // it, rather than reported as an empty universe that is fully covered.
   std::vector<Parameter> params = {
       MakeClassParam("age", {"5", "25"}, {"child", "adult"}),
   };
   std::vector<TestCase> tests = {{{0}}, {{1}}};
 
-  auto zero = ComputeClassCoverage(params, tests, 0);
-  EXPECT_EQ(zero.total_class_tuples, 0u);
-  EXPECT_EQ(zero.covered_class_tuples, 0u);
-  EXPECT_DOUBLE_EQ(zero.coverage_ratio, 1.0);
-  EXPECT_TRUE(zero.error.ok()) << zero.error.message;
-
-  auto too_high = ComputeClassCoverage(params, tests, 2);
-  EXPECT_EQ(too_high.total_class_tuples, 0u);
-  EXPECT_EQ(too_high.covered_class_tuples, 0u);
-  EXPECT_DOUBLE_EQ(too_high.coverage_ratio, 1.0);
-  EXPECT_TRUE(too_high.error.ok()) << too_high.error.message;
+  for (uint32_t strength : {0u, 2u}) {
+    const auto report = ComputeClassCoverage(params, tests, strength);
+    const auto value_report = coverwise::validator::ValidateCoverage(params, tests, strength);
+    EXPECT_EQ(report.error.code, coverwise::model::Error::Code::kInvalidInput) << strength;
+    EXPECT_EQ(report.error.message, value_report.error.message) << strength;
+    EXPECT_EQ(report.error.detail, value_report.error.detail) << strength;
+    EXPECT_EQ(report.total_class_tuples, 0u);
+    EXPECT_DOUBLE_EQ(report.coverage_ratio, 0.0);
+  }
 }
 
 // The row limit bounds a suite a caller hands in; a generated suite is the

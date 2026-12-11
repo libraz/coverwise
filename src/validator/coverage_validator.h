@@ -75,12 +75,13 @@ CoverageReport ValidateCoverage(const std::vector<model::Parameter>& params,
 /// fully valid-covering suite is not penalized with classCoverageRatio < 1.0.
 /// @param constraints Optional constraint AST list used to decide whether a
 ///                    class tuple has a constraint-satisfiable representative.
-/// @return Class coverage report. An empty class universe — strength outside
-///         [1, parameter count], no parameter carrying equivalence classes, or
-///         every class tuple excluded as infeasible — reports zero counts with
-///         coverage_ratio 1.0 and an ok error, so a suite is never penalized for
-///         a universe with nothing to cover. coverage_ratio is left at 0.0 only
-///         on an error exit (invalid parameters, more than kMaxTests rows,
+/// @return Class coverage report. An empty class universe — no parameter
+///         carrying equivalence classes, or every class tuple excluded as
+///         infeasible — reports zero counts with coverage_ratio 1.0 and an ok
+///         error, so a suite is never penalized for a universe with nothing to
+///         cover. coverage_ratio is left at 0.0 only on an error exit (a
+///         strength outside [1, parameter count], invalid parameters, more than
+///         kMaxTests rows,
 ///         unsatisfiable constraints, an exceeded enumeration limit, or an
 ///         exhausted feasibility budget),
 ///         which is signalled by a non-ok error and where the counts are
