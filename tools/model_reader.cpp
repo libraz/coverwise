@@ -54,9 +54,8 @@ bool IsUint32(const JsonValue& value, uint32_t minimum) {
 /// @brief Parse an optional JSON object field as an exact uint32.
 bool ParseOptionalUint32(const JsonValue& object, const std::string& field, uint32_t minimum,
                          uint32_t& output, std::string& error) {
-  if (!object.HasKey(field)) return true;
+  // A missing key reads as null, and null is an absent field, as on the JS surface.
   const auto& value = object[field];
-  // JSON null is the same as an absent field, as on the JS surface.
   if (value.IsNull()) return true;
   if (!IsUint32(value, minimum)) {
     error = field + " must be an integer in [" + std::to_string(minimum) + ", 4294967295]";
@@ -147,6 +146,7 @@ bool ParseParameters(const JsonValue& json, std::vector<coverwise::model::Parame
           return false;
         }
         param.values.push_back(val_str);
+        // A null here is rejected on purpose, as on the JS surface; it does not mean absent.
         const auto& inv_field = v["invalid"];
         if (v.HasKey("invalid") && inv_field.type != JsonType::kBool) {
           error = "parameter '" + param.name + "' value " + std::to_string(j) +
